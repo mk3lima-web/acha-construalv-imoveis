@@ -7,12 +7,56 @@
   "functions": {
     "api/gateway.ts": {
       "maxDuration": 30
+    },
+    "api/listings.ts": {
+      "includeFiles": "dist/client/index.html",
+      "maxDuration": 30
     }
   },
   "rewrites": [
     {
       "source": "/api/:route*",
       "destination": "/api/gateway?route=:route*"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/listings?page=sitemap"
+    },
+    {
+      "source": "/construalv",
+      "destination": "/api/listings?site=construalv"
+    },
+    {
+      "source": "/construalv/imoveis",
+      "destination": "/api/listings?site=construalv&page=imoveis"
+    },
+    {
+      "source": "/construalv/imovel/:id",
+      "destination": "/api/listings?site=construalv&page=imovel/:id"
+    },
+    {
+      "source": "/construalv/favoritos",
+      "destination": "/api/listings?site=construalv&page=favoritos"
+    },
+    {
+      "source": "/construalv/privacidade",
+      "destination": "/api/listings?site=construalv&page=privacidade"
+    },
+    {
+      "source": "/imoveis",
+      "destination": "/api/listings?site=acha&page=imoveis"
+    },
+    {
+      "source": "/imovel/:id",
+      "destination": "/api/listings?site=acha&page=imovel/:id"
+    },
+    {
+      "source": "/favoritos",
+      "destination": "/api/listings?site=acha&page=favoritos"
+    },
+    {
+      "source": "/privacidade",
+      "destination": "/api/listings?site=acha&page=privacidade"
     },
     {
       "source": "/((?!api/).*)",

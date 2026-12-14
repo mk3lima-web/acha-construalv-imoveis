@@ -1,3 +1,5 @@
+import { rentalMessage } from './rental-lead.js';
+import { rentalListing } from '../src/rentals.js';
 type Backend = { origin?: string; token?: string };
 const json = (error: string, status: number, extra: HeadersInit = {}) => Response.json({ error }, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra } });
 const authGet = ['auth/get-session', 'auth/ok'];
@@ -53,11 +55,35 @@ export async function forwardPublicRequest(request: Request, backend: Backend, f
     if (request.headers.get('user-agent')) headers.set('user-agent', request.headers.get('user-agent')!);
   }
   try {
+    if (route === 'leads' && payload) {
+      let lead;
+      try { lead = JSON.parse(payload); } catch { return json('Dados inválidos.', 400); }
+      if (lead?.brand === 'construalv' && !lead.website) {
+        let properties = [];
+        if (lead.propertyId || lead.city) {
+          const catalog = await fetcher(new URL('/api/catalog?brand=construalv', origin), {
+            headers: { 'OAI-Sites-Authorization': `Bearer ${backend.token}` },
+            redirect: 'manual', signal: AbortSignal.timeout(6000),
+          });
+          if (!catalog.ok) return json('Não foi possível confirmar a cidade. Tente novamente.', 503);
+          properties = (await catalog.json()).properties;
+        }
+        const message = rentalMessage(lead, properties);
+        if (message === null) return json('Imóvel não encontrado.', 404);
+        if (message.length > 2000) return json('Reduza a mensagem para até 1.900 caracteres.', 400);
+        payload = JSON.stringify({ ...lead, message });
+      }
+    }
     const response = await fetcher(destination, { method: request.method, headers, body: payload, redirect: 'manual', signal: AbortSignal.timeout(20_000) });
     if (response.status >= 300 && response.status < 400 || !response.headers.get('content-type')?.includes('application/json')) return json('O serviço não está disponível no momento.', 502);
     const outgoing = new Headers({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
     if (auth) for (const cookie of response.headers.getSetCookie()) if (/^(?:__Secure-)?portfolio\.session_token=/.test(cookie)) outgoing.append('set-cookie', cookie);
     const retryAfter = response.headers.get('retry-after'); if (retryAfter) outgoing.set('retry-after', retryAfter);
+    if (response.ok && route === 'catalog' && destination.searchParams.get('brand') === 'construalv') {
+      const data = await response.json();
+      if (Array.isArray(data.properties)) data.properties = data.properties.map(rentalListing);
+      return Response.json(data, { headers: outgoing });
+    }
     return new Response(response.body, { status: response.status, headers: outgoing });
   } catch {
     console.error('Property service bridge: upstream request failed');

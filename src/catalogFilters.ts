@@ -4,11 +4,11 @@ export type CatalogFilters = { search: string; type: string; bedrooms: string; b
 export const emptyCatalogFilters = (): CatalogFilters => ({ search: '', type: '', bedrooms: '', budget: '', lifestyle: '' });
 const keys = { search: 'busca', type: 'tipo', bedrooms: 'quartos', budget: 'preco', lifestyle: 'estilo' } as const;
 
-export function readCatalogFilters(query: string): CatalogFilters {
+export function readCatalogFilters(query: string, brand: Brand = 'acha'): CatalogFilters {
   const params = new URLSearchParams(query);
   const filters = emptyCatalogFilters();
   filters.search = (params.get(keys.search) || '').slice(0, 120);
-  const allowed = { type: ['casa', 'apartamento'], bedrooms: ['2', '3', '4'], budget: ['500000', '1000000', '2000000'], lifestyle: ['jardim', 'piscina', 'home office'] };
+  const allowed = { type: ['casa', 'apartamento'], bedrooms: ['2', '3', '4'], budget: brand === 'construalv' ? ['1500','2500','4000','6000','10000'] : ['500000', '1000000', '2000000'], lifestyle: ['jardim', 'piscina', 'home office'] };
   for (const key of ['type', 'bedrooms', 'budget', 'lifestyle'] as const) {
     const value = params.get(keys[key]) || '';
     filters[key] = allowed[key].includes(value) ? value : '';

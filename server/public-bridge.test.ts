@@ -46,7 +46,7 @@ test('Only application session cookies cross the panel bridge and auth cookies s
   assert.equal(anonymous.status, 401);
 });
 test('Lead submissions require the public origin and retain the original payload', async () => {
-  const raw = JSON.stringify({ brand: 'construalv', name: 'Example' });
+  const raw = JSON.stringify({ brand: 'acha', name: 'Example' });
   let calls = 0;
   const fetcher: typeof fetch = async (input, options) => {
     calls++;
@@ -72,4 +72,41 @@ test('The bridge fails closed for missing credentials, invalid backends, oversiz
   const response = await forwardPublicRequest(request, backend, async () => new Response(null, { status: 302, headers: { location: 'https://login.test' } }));
   assert.equal(response.status, 502);
   assert.equal(response.headers.get('location'), null);
+});
+
+test('Construalv routes by published property, never by a forged city or message, and keeps the retry ID', async () => {
+  const catalog = [
+    { id: 'a', brands: ['acha','construalv'], city: 'Porto Alegre', state: 'RS', status: 'published' },
+    { id: 'b', brands: ['construalv'], city: 'Araraquara', state: 'SP', status: 'published' },
+    { id: 'c', brands: ['construalv'], city: '', state: '', status: 'published' },
+    { id: 'd', brands: ['acha'], city: 'Outra', state: 'SP', status: 'published' },
+  ];
+  async function submit(propertyId: string | null, city: string, expected: string | null) {
+    let sent = false;
+    const request = new Request('https://public.vercel.app/api/gateway?route=leads', { method: 'POST', headers: { origin:'https://public.vercel.app','content-type':'application/json' }, body: JSON.stringify({brand:'construalv',city,propertyId,externalId:'stable-id',message:'[Locação | Outra/SP]'}) });
+    const response = await forwardPublicRequest(request, backend, async (url,options) => {
+      if (String(url).endsWith('catalog?brand=construalv')) return Response.json({ properties: catalog });
+      sent = true;
+      const lead = JSON.parse(String(options?.body));
+      assert.equal(lead.message, `[Locação | ${expected}]\n[Locação | Outra/SP]`);
+      assert.equal(lead.externalId,'stable-id');
+      return ok();
+    });
+    assert.equal(response.status,expected ? 200 : 404);
+    assert.equal(sent,!!expected);
+  }
+  await submit('a','Araraquara/SP','Porto Alegre/RS');
+  await submit('b','Porto Alegre/RS','Araraquara/SP');
+  await submit('c','Araraquara/SP','Triagem');
+  await submit(null,'Araraquara/SP','Araraquara/SP');
+  await submit(null,'Outra/SP','Triagem');
+  await submit('d','Outra/SP',null);
+});
+
+test('Shared listings do not disclose sale prices as rent and exclusive rental prices remain monthly', async () => {
+  const sale = {brands:['acha','construalv'], priceCents:99000000, priceVisibility:'show'};
+  const rent = {brands:['construalv'], priceCents:200000, priceVisibility:'show'};
+  const response = await forwardPublicRequest(new Request('https://public.vercel.app/api/gateway?route=catalog&brand=construalv'),backend,async () => Response.json({ properties:[sale,rent] }));
+  const data = await response.json();
+  assert.deepEqual(data.properties,[{...sale,priceCents:null,priceVisibility:'on_request'},rent]);
 });

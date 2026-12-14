@@ -105,7 +105,7 @@ test('Both brands render the architectural editorial catalog with their own iden
     assert.equal(app.container.querySelectorAll('.video-card').length, 3);
     const prefix = brand === 'construalv' ? '/construalv' : '';
     assert.equal(app.container.querySelector('.property-photo-link')?.getAttribute('href'), `${prefix}/imovel/casa-araraquara`);
-    assert.equal(app.container.querySelector('.footer-wordmark')?.textContent, brand === 'acha' ? 'acha.' : 'construalv');
+    assert.equal(app.container.querySelector('.footer-wordmark img')?.getAttribute('src'), `/marcas/${brand}/logo-branca.svg`);
     assert.equal(ScrollTrigger.getAll().length, 0);
     assert.equal(app.container.querySelector('.hero-preview'), null);
     await app.close();
@@ -193,30 +193,30 @@ test('Hero type and bedroom filters share catalog state and clear together', asy
     assert.equal(bedrooms.value, '');
     assert.equal(app.container.querySelectorAll('.property-card').length, 3);
     const heading = app.container.querySelector('#hero-title')!;
-    assert.equal(Array.from(heading.querySelectorAll('.sr-only')).map(node => node.textContent).join(' '), 'O primeiro passo para o seu lugar.');
+    assert.equal(Array.from(heading.querySelectorAll('.sr-only')).map(node => node.textContent).join(' '), 'Seu próximo lar para alugar.');
     assert.ok(Array.from(heading.querySelectorAll('.motion-char')).every(node => node.closest('[aria-hidden="true"]')));
   } finally { await app.close(); }
 });
 
 test('Saving a property carries the selection to the same brand without restarting the opening', async () => {
-  win.localStorage.removeItem('saved-properties');
+  win.localStorage.removeItem('saved-properties-construalv');
   const app = await mount('/construalv', true);
   try {
     const property = app.container.querySelector('.property-card')!;
     const id = property.getAttribute('data-property');
     await act(async () => property.querySelector<HTMLButtonElement>('.favorite-button')!.click());
-    assert.deepEqual(JSON.parse(win.localStorage.getItem('saved-properties')!), [id]);
+    assert.deepEqual(JSON.parse(win.localStorage.getItem('saved-properties-construalv')!), [id]);
     await act(async () => app.container.querySelector<HTMLAnchorElement>('.saved-link')!.click());
     assert.equal(win.location.pathname, '/construalv/favoritos');
     assert.equal(app.container.querySelectorAll('.property-card').length, 1);
     assert.equal(app.container.querySelector('.property-card')?.getAttribute('data-property'), id);
     assert.equal(app.container.querySelector('[data-preloader-brand]'), null);
     assert.equal(app.container.querySelector('.property-photo-link')?.getAttribute('href'), `/construalv/imovel/${id}`);
-  } finally { await app.close(); win.localStorage.removeItem('saved-properties'); }
+  } finally { await app.close(); win.localStorage.removeItem('saved-properties-construalv'); }
 });
 
 test('A home search and a saved selection keep independent filters', async () => {
-  win.localStorage.setItem('saved-properties', JSON.stringify(['apartamento-rni-nacoes']));
+  win.localStorage.setItem('saved-properties-construalv', JSON.stringify(['apartamento-rni-nacoes']));
   const app = await mount('/construalv', true);
   try {
     async function selectType(selector: string, value: string) {
@@ -235,7 +235,7 @@ test('A home search and a saved selection keep independent filters', async () =>
     assert.equal(app.container.querySelectorAll('.property-card').length, 1);
     await act(async () => app.container.querySelector<HTMLAnchorElement>('header a[href="/construalv"]')!.click());
     assert.equal(app.container.querySelector<HTMLSelectElement>('[aria-label="Tipo na busca rápida"]')!.value, 'casa');
-  } finally { await app.close(); win.localStorage.removeItem('saved-properties'); }
+  } finally { await app.close(); win.localStorage.removeItem('saved-properties-construalv'); }
 });
 
 test('Catalog view changes preserve filtering, property actions and the hero animation context', async () => {
@@ -843,7 +843,7 @@ test('Catalog query filters combine, survive a fresh load and sanitize invalid s
     const type = app.container.querySelector<HTMLSelectElement>('[aria-label="Tipo de imóvel"]')!;
     await act(async () => { type.value = 'casa'; type.dispatchEvent(new win.Event('change', { bubbles: true })); });
     assert.equal(app.container.querySelector('.property-card')?.getAttribute('data-property'), 'casa-teresopolis');
-    assert.equal(app.container.querySelector('.catalog-intro h1')?.textContent, 'Casas com piscina.');
+    assert.equal(app.container.querySelector('.catalog-intro h1')?.textContent, 'Casas com piscina para alugar.');
     saved = win.location.pathname + win.location.search;
   } finally { await app.close(); }
   app = await mount(saved, true);
@@ -855,7 +855,7 @@ test('Catalog query filters combine, survive a fresh load and sanitize invalid s
   app = await mount('/imoveis?tipo=castelo&estilo=unknown&quartos=-5&preco=NaN', true);
   try {
     assert.equal(app.container.querySelectorAll('.property-card').length, 3);
-    assert.equal(app.container.querySelector('.catalog-intro h1')?.textContent, 'Catálogo de imóveis.');
+    assert.equal(app.container.querySelector('.catalog-intro h1')?.textContent, 'Imóveis à venda.');
   } finally { await app.close(); }
 });
 
@@ -1066,3 +1066,22 @@ test('Touch visitors see a finite letter preview on entering the footer, without
 });
 
 after(() => { ScrollTrigger.disable(); gsap.ticker.sleep(); dom.window.close(); });
+
+test('Sale and rental navigation switches metadata, city selection, budget and both footer logos', async () => {
+  const app = await mount('/', true);
+  try {
+    assert.match(win.document.title, /à venda/);
+    assert.equal(app.container.querySelector('.contact-form select[name="city"]'), null);
+    await act(async () => app.container.querySelector<HTMLAnchorElement>('.footer-bottom a[href="/construalv"]')!.click());
+    assert.match(win.document.title, /para alugar/);
+    assert.equal(win.document.querySelector('link[rel="canonical"]')?.getAttribute('href'),'https://acha-construalv-imoveis.vercel.app/construalv');
+    assert.equal(app.container.querySelector('.footer-wordmark img')?.getAttribute('src'), '/marcas/construalv/logo-branca.svg');
+    assert.deepEqual(Array.from(app.container.querySelectorAll<HTMLOptionElement>('select[name="city"] option')).map(o=>o.value),['','Araraquara/SP','Porto Alegre/RS','other']);
+    assert.doesNotMatch(app.container.querySelector('.hero-search')!.textContent!,/milhão|milhões/);
+    await act(async () => app.container.querySelector<HTMLAnchorElement>('.property-photo-link')!.click());
+    assert.match(win.document.title,/para alugar em Araraquara/);
+    assert.equal(JSON.parse(win.document.querySelector('#listing-schema')!.textContent!).offers.businessFunction,'http://purl.org/goodrelations/v1#LeaseOut');
+    await act(async () => app.container.querySelector<HTMLButtonElement>('.header-contact')!.click());
+    assert.ok(win.document.querySelector('.contact-property'));
+  } finally { await app.close(); }
+});
