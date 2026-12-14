@@ -15,7 +15,6 @@ import { LuminaBackdrop } from './components/LuminaBackdrop';
 import { BrandMark } from './components/BrandMark';
 import { PropertyFooter } from './components/PropertyFooter';
 import { Gallery, MusicPlayer, VideoModal } from './components/Media';
-import { Admin } from './Admin';
 import { ArchitecturalPreloader, useArchitecturalEntry } from './components/ArchitecturalPreloader';
 import * as Dialog from '@radix-ui/react-dialog';
 
@@ -123,6 +122,16 @@ export function App() {
     }
   }, [catalogPage, type, lifestyle]);
   const detailId = path.match(/\/imovel\/([a-z0-9-]+)$/)?.[1], detail = properties.find(p => p.id === detailId);
+  const lastVisit = useRef('');
+  useEffect(() => {
+    if (lastVisit.current === path) return;
+    const page = path === (base || '/') ? 'inicio' : path.slice(base.length + 1);
+    if (detailId && (!detail || loading)) return;
+    lastVisit.current = path;
+    if (!['inicio','imoveis','favoritos'].includes(page) && !detailId) return;
+    void fetch('/api/painel/visit', { method:'POST', headers:{'content-type':'application/json'},
+      body: JSON.stringify({brand, page}), credentials:'omit', keepalive:true, referrerPolicy:'origin' }).catch(() => {});
+  }, [path, base, brand, detailId, detail, loading]);
   const cities = renting ? rentalCities(properties) : [];
   const pending = useRef<AbortController | null>(null);
   function refresh() {
@@ -183,7 +192,6 @@ export function App() {
   useSiteAnimations(siteRef, animationOptions);
   useCatalogAnimations(siteRef, { ...animationOptions, catalogKey });
   useSiteInteractions(siteRef, { ...animationOptions, catalogKey });
-  if (path.startsWith('/admin')) return <Admin />;
   return <div ref={siteRef} data-site-brand={brand} className="public-site">
     <link rel="icon" type="image/x-icon" href={`/marcas/${brand}/favicon.ico`} />
     <link rel="icon" type="image/svg+xml" href={`/marcas/${brand}/favicon.svg`} />
@@ -208,7 +216,7 @@ export function App() {
       </div>
     </header>
     <main id="main" tabIndex={-1} className={landingPage ? 'landing-page' : catalogPage ? 'catalog-page' : undefined}>
-      {privacyPage ? <section className="privacy-page section-shell"><Link href={base || '/'} className="text-link">Voltar ao início <ArrowUpRight size={16} /></Link><h1>Seus dados, com cuidado.</h1><p>Quando você envia um formulário, registramos seu nome, WhatsApp, e-mail, quando informado, mensagem e imóvel de interesse para que a equipe possa responder à solicitação.{renting && ' Usamos a cidade de interesse para encaminhar sua consulta de aluguel à equipe local no Deskcomm.'}</p><p>Esses dados ficam disponíveis para a equipe responsável pelo atendimento. Quando a integração comercial estiver ativa, poderão ser encaminhados ao CRM usado pela empresa para acompanhar o seu interesse.</p><p>A seleção de favoritos fica salva apenas neste navegador. Players externos de música são carregados quando você decide abrir o player, e usam os serviços do provedor escolhido.</p><p>Para pedir correção ou exclusão das informações, envie uma solicitação pelo formulário de contato, informando que deseja tratar dos seus dados.</p><button className="button primary" onClick={() => setContact(renting && detail ? detail : 'general')}>Falar com a equipe <ArrowUpRight size={18} /></button></section> : detailId ? <>
+      {privacyPage ? <section className="privacy-page section-shell"><Link href={base || '/'} className="text-link">Voltar ao início <ArrowUpRight size={16} /></Link><h1>Seus dados, com cuidado.</h1><p>Quando você envia um formulário, registramos seu nome, WhatsApp, e-mail, quando informado, mensagem e imóvel de interesse para que a equipe possa responder à solicitação.{renting && ' Usamos a cidade de interesse para encaminhar sua consulta de aluguel à equipe local no Deskcomm.'}</p><p>Esses dados ficam disponíveis para a equipe responsável pelo atendimento. Quando a integração comercial estiver ativa, poderão ser encaminhados ao CRM usado pela empresa para acompanhar o seu interesse.</p><p>Contamos as visualizações por página, marca e dia, sem identificar visitantes. A seleção de favoritos fica salva apenas neste navegador. Players externos de música são carregados quando você decide abrir o player, e usam os serviços do provedor escolhido.</p><p>Para pedir correção ou exclusão das informações, envie uma solicitação pelo formulário de contato, informando que deseja tratar dos seus dados.</p><button className="button primary" onClick={() => setContact(renting && detail ? detail : 'general')}>Falar com a equipe <ArrowUpRight size={18} /></button></section> : detailId ? <>
         {loading ? <Loading /> : loadError ? <ErrorState message={loadError} onRetry={refresh} /> : !detail ? <div className="empty-state"><h1>Imóvel não encontrado.</h1><p>Este anúncio pode ter sido atualizado ou retirado do catálogo.</p><Link href={base || '/'} className="button primary">{renting ? 'Ver aluguéis' : 'Ver imóveis'} <ArrowRight size={17} /></Link></div> : <>
           <div className="detail-top section-shell"><Link href={catalogReturn} className="text-link"><ArrowRight className="flip" size={16} />{renting ? 'Voltar aos aluguéis' : 'Voltar aos imóveis'}</Link><span>{detail.type === 'casa' ? 'Casa' : 'Apartamento'} · {detail.city || 'Localização a confirmar'}</span></div>
           <section className="detail-heading section-shell"><div><p className="location-line"><MapPin size={15} />{detail.neighborhood}{detail.city ? `, ${detail.city} / ${detail.state}` : ''}</p><h1>{detail.title}{renting ? ' para alugar' : ' à venda'}</h1><p>{renting ? rentalDescription(detail) : detail.subtitle}</p></div><button className={`favorite-button detail-save ${favorites.includes(detail.id) ? 'is-saved' : ''}`} aria-label={favorites.includes(detail.id) ? 'Retirar da seleção' : 'Salvar imóvel'} onClick={() => toggleFavorite(detail.id)}><Heart fill={favorites.includes(detail.id) ? 'currentColor' : 'none'} size={20} />{favorites.includes(detail.id) ? 'Na sua seleção' : 'Salvar imóvel'}</button></section>
@@ -239,7 +247,7 @@ export function App() {
       </>}
     </main>
     <PropertyFooter brand={brand} property={heroProperty} motion={motion} ready={!loading && !entry.active} onContact={() => setContact(renting && detail ? detail : 'general')} />
-    {settings && <MusicPlayer settings={settings} />}{contact && <Contact cities={cities} brand={brand} property={contact === 'general' ? null : contact} onClose={() => setContact(null)} />}{video && <VideoModal property={video} onClose={() => setVideo(null)} />}{gallery && <Gallery property={gallery.property} start={gallery.index} motion={motion} onClose={() => setGallery(null)} />}
+    {settings && <MusicPlayer key={settings.brand} settings={settings} />}{contact && <Contact cities={cities} brand={brand} property={contact === 'general' ? null : contact} onClose={() => setContact(null)} />}{video && <VideoModal property={video} onClose={() => setVideo(null)} />}{gallery && <Gallery property={gallery.property} start={gallery.index} motion={motion} onClose={() => setGallery(null)} />}
     </div>
   </div>;
 }
@@ -274,7 +282,7 @@ function MobileNavigation({ brand, open, onOpenChange, savedCount, onContact }: 
 // Editorial photographs belong to the same verified property. If its original
 // media association is removed by the owner, use the current catalog instead.
 function presentationImages(property: Property) {
-  const curated = property.id === 'casa-teresopolis' && property.images.includes('/assets/casa-teresopolis-hero.webp');
+  const curated = property.id === 'casa-teresopolis' && property.images[0] === '/assets/casa-teresopolis-hero.webp';
   return curated ? {
     hero: '/assets/teresopolis-living-fireplace.webp',
     inside: '/assets/teresopolis-living-fireplace.webp',
@@ -288,7 +296,7 @@ function presentationImages(property: Property) {
   };
 }
 function cinematicHeroProperty(properties: Property[], brand: Brand) {
-  return properties.find(p => p.id === 'casa-araraquara' && p.status === 'published' && p.brands.includes(brand) && p.video === '/assets/casa-araraquara-tour.mp4' && p.images.includes('/assets/casa-araraquara-hero.webp'));
+  return properties.find(p => p.id === 'casa-araraquara' && p.status === 'published' && p.brands.includes(brand) && p.video === '/assets/casa-araraquara-tour.mp4' && p.images[0] === '/assets/casa-araraquara-hero.webp');
 }
 function Hero({ brand, property, properties, motion, spotlightReady, videoEnabled, onSubmit, onContact, search, onSearch, type, onType, budget, onBudget, bedrooms, onBedrooms }: {
   brand: Brand; property?: Property; properties: Property[]; motion: boolean; spotlightReady: boolean; videoEnabled: boolean; onSubmit: () => void; onContact: () => void; search: string; onSearch: (value: string) => void;

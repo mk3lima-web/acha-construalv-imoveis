@@ -63,6 +63,8 @@ win.matchMedia = (query: string): MediaQueryList => {
 const requestedBrands: string[] = [];
 globalThis.fetch = async input => {
   const url = new URL(String(input), win.location.origin);
+  if (url.pathname === '/api/painel/visit') return new Response(null, {status:204});
+  if (url.pathname === '/api/painel/music') return Response.json({enabled:false,tracks:[],version:0});
   assert.equal(url.pathname, '/api/catalog');
   const brand = url.searchParams.get('brand') === 'construalv' ? 'construalv' : 'acha';
   requestedBrands.push(brand);

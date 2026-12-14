@@ -473,3 +473,9 @@ html[data-motion=off]{scroll-behavior:auto}html[data-motion=off] *,html[data-mot
   .catalog-page .catalog-filter-panel > summary { min-height: 50px; }
   .catalog-page .result-caption { margin-bottom: 16px; }
 }
+.music-panel .music-list{display:grid;gap:4px;max-height:160px;overflow-y:auto;margin-bottom:12px}
+.music-panel .music-list button{display:flex;text-align:left;align-items:center;gap:10px;padding:10px;font-size:13px;border-radius:12px;overflow-wrap:anywhere}
+.music-list button svg{flex:none}
+.music-list button[aria-pressed=true]{color:white;background:#1c31a5}
+.music-panel audio{display:block;width:100%}
+.music-panel p{font-size:12px;margin-top:8px}

@@ -32,7 +32,7 @@ export function PropertyFooter({ brand, property, motion, ready, onContact }: { 
   const renting = brand === 'construalv';
   const otherRoot = brand === 'acha' ? '/construalv' : '/';
   const otherName = brand === 'acha' ? 'Alugar na Construalv' : 'Comprar no Acha';
-  const curated = property?.id === 'casa-teresopolis' && property.images.includes('/assets/casa-teresopolis-hero.webp');
+  const curated = property?.id === 'casa-teresopolis' && property.images[0] === '/assets/casa-teresopolis-hero.webp';
   const image = curated ? '/assets/teresopolis-gourmet-window.webp' : property?.images[0];
 
   useGSAP((_context, contextSafe) => {

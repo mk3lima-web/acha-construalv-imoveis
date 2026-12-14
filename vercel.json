@@ -15,6 +15,10 @@
   },
   "rewrites": [
     {
+      "source": "/api/painel/:tool",
+      "destination": "/api/tools?tool=:tool"
+    },
+    {
       "source": "/api/:route*",
       "destination": "/api/gateway?route=:route*"
     },

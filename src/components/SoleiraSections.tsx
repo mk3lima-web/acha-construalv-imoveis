@@ -12,7 +12,7 @@ export function SoleiraSections({ brand, properties, onChoose, onNavigate }: { b
   const renting = brand === 'construalv';
   const base = brand === 'construalv' ? '/construalv' : '';
   const featured = properties.find(property => property.id === 'casa-teresopolis') || properties[0];
-  const curated = featured?.id === 'casa-teresopolis' && featured.images.includes('/assets/casa-teresopolis-hero.webp');
+  const curated = featured?.id === 'casa-teresopolis' && featured.images[0] === '/assets/casa-teresopolis-hero.webp';
   const mainPhoto = curated ? '/assets/teresopolis-living-fireplace.webp' : featured?.images[0];
   const detailPhoto = curated ? '/assets/teresopolis-gourmet-window.webp' : featured?.images[1];
   const categories = [
@@ -43,7 +43,7 @@ export function SoleiraSections({ brand, properties, onChoose, onNavigate }: { b
         const matches = properties.filter(p => matchesCatalog(p, { ...emptyCatalogFilters(), type: item.type, lifestyle: item.lifestyle }));
         const match = item.lifestyle === 'piscina' ? matches.find(p => p.images.includes('/assets/apartamento-rni-nacoes-pool.webp')) || matches[0] : matches[0];
         const curatedPool = item.lifestyle === 'piscina' && match?.images.includes('/assets/apartamento-rni-nacoes-pool.webp');
-        const curatedGarden = item.lifestyle === 'jardim' && match?.id === 'casa-araraquara' && match.images.includes('/assets/casa-araraquara-hero.webp');
+        const curatedGarden = item.lifestyle === 'jardim' && match?.id === 'casa-araraquara' && match.images[0] === '/assets/casa-araraquara-hero.webp';
         const image = curatedPool ? '/assets/apartamento-rni-nacoes-pool.webp' : curatedGarden ? '/assets/casa-araraquara-patio.webp' : match?.images[item.lifestyle ? Math.min(1, match.images.length - 1) : 0];
         const href = catalogUrl(brand, { type: item.type, lifestyle: item.lifestyle });
         return <a key={item.title} className={`soleira-category category-${index}`} href={href} onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); onChoose(item.type, item.lifestyle); }} aria-label={`${item.title}: ver catálogo, ${matches.length} ${matches.length === 1 ? 'imóvel' : 'imóveis'}`}>

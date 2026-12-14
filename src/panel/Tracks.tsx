@@ -1,0 +1,189 @@
+import { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, Music2, Plus, Save, X } from 'lucide-react';
+import { api } from '../api';
+import { trackSource, type Library, type Track } from '../library';
+import type { Brand } from '../types';
+import { brandNames } from '../panelData';
+import { Upload } from './Upload';
+
+export function Tracks({ brand }: { brand: Brand }) {
+  const [lib, setLib] = useState<Library>(),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(''),
+    [saved, setSaved] = useState(false);
+  const [track, setTrack] = useState<Track>({ title: '', url: '' });
+  function fetchLibrary() {
+    setError('');
+    api<Library>('/api/painel/library?brand=' + brand)
+      .then(setLib)
+      .catch((e) => setError(e.message));
+  }
+  useEffect(fetchLibrary, [brand]);
+  function update(changes: Partial<Library>) {
+    if (lib) setLib({ ...lib, ...changes });
+    setSaved(false);
+    setError('');
+  }
+  function move(index: number, to: number) {
+    const items = lib!.tracks.slice();
+    items.splice(to, 0, ...items.splice(index, 1));
+    update({ tracks: items });
+  }
+  function add(item: Track) {
+    if (!lib) return;
+    if (!trackSource(item.url) || !item.title.trim())
+      return setError('Informe o título e um link de áudio, YouTube ou Spotify válido.');
+    update({ tracks: [...lib.tracks, item], enabled: lib.tracks.length ? lib.enabled : true });
+    setTrack({ title: '', url: '' });
+  }
+  async function save() {
+    setBusy(true);
+    setError('');
+    try {
+      const result = await api<Library>('/api/painel/save', {
+        method: 'POST',
+        body: JSON.stringify({ ...lib, brand }),
+      });
+      setLib(result);
+      setSaved(true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!lib)
+    return (
+      <div className="card card-body">
+        {error ? (
+          <button className="btn" onClick={fetchLibrary}>
+            {error} Tentar novamente
+          </button>
+        ) : (
+          'Carregando faixas…'
+        )}
+      </div>
+    );
+  return (
+    <section className="card">
+      <div className="card-header">
+        <img className="brand-mini" src={'/marcas/' + brand + '/logo-azul.svg'} alt={brandNames[brand]} />
+      </div>
+      <div className="card-body">
+        <fieldset disabled={busy}>
+          <label className="form-check form-switch">
+            <input
+              type="checkbox"
+              className="form-check-input"
+              checked={lib.enabled}
+              onChange={(e) => update({ enabled: e.target.checked })}
+            />
+            <span className="form-check-label">Exibir seleção de faixas</span>
+          </label>
+          <p className="text-secondary">
+            O visitante escolhe a faixa e inicia a reprodução. A playlist das configurações continua
+            disponível.
+          </p>
+          {lib.tracks.map((t, i) => (
+            <div key={i} className="song-row">
+              <Music2 size={16} />
+              <div className="flex-fill text-truncate">
+                <strong>{t.title}</strong>
+                <small className="d-block text-secondary">{trackSource(t.url)?.kind}</small>
+              </div>
+              <button
+                className="mini"
+                aria-label={'Subir ' + t.title}
+                disabled={!i}
+                onClick={() => move(i, i - 1)}
+              >
+                <ArrowUp />
+              </button>
+              <button
+                className="mini"
+                aria-label={'Descer ' + t.title}
+                disabled={i === lib.tracks.length - 1}
+                onClick={() => move(i, i + 1)}
+              >
+                <ArrowDown />
+              </button>
+              <button
+                className="mini"
+                aria-label={'Remover ' + t.title}
+                onClick={() =>
+                  update({
+                    tracks: lib.tracks.filter((_, n) => n !== i),
+                    enabled: lib.enabled && lib.tracks.length > 1,
+                  })
+                }
+              >
+                <X />
+              </button>
+            </div>
+          ))}
+          {lib.tracks.length < 30 && (
+            <div className="track-add">
+              <label className="form-label">
+                Nome da faixa
+                <input
+                  className="form-control mt-1"
+                  value={track.title}
+                  maxLength={100}
+                  placeholder="Título ou nome do artista"
+                  onChange={(e) => setTrack({ ...track, title: e.target.value })}
+                />
+              </label>
+              <label className="form-label">
+                Link de áudio, Spotify ou YouTube
+                <input
+                  type="url"
+                  className="form-control mt-1"
+                  value={track.url}
+                  placeholder="https://"
+                  onChange={(e) => setTrack({ ...track, url: e.target.value })}
+                />
+              </label>
+              <div className="d-flex gap-2 flex-wrap">
+                <button className="btn" onClick={() => add(track)}>
+                  <Plus size={16} />
+                  Adicionar link
+                </button>
+                <Upload
+                  area="musica"
+                  label="Enviar áudio"
+                  onBusy={setBusy}
+                  onFile={(url, title) => add({ title: track.title.trim() || title, url })}
+                />
+              </div>
+              <small className="text-secondary d-block mt-2">
+                Até 25 MB por faixa. Envie apenas músicas autorizadas para reprodução pública.
+              </small>
+            </div>
+          )}
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          <button
+            className="btn btn-primary w-100 mt-3"
+            disabled={busy || !!track.url || !!track.title || (lib.enabled && !lib.tracks.length)}
+            onClick={save}
+          >
+            <Save size={16} />
+            {saved ? 'Seleção salva' : 'Salvar seleção'} · {lib.tracks.length}/30
+          </button>
+          {(track.url || track.title) && (
+            <small>
+              Adicione a faixa ou{' '}
+              <button className="btn btn-link px-1" onClick={() => setTrack({ title: '', url: '' })}>
+                limpe os campos
+              </button>{' '}
+              antes de salvar.
+            </small>
+          )}
+        </fieldset>
+      </div>
+    </section>
+  );
+}

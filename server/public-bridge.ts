@@ -1,3 +1,4 @@
+import { isDeleted } from '../src/panelData.js';
 import { rentalMessage } from './rental-lead.js';
 import { rentalListing } from '../src/rentals.js';
 type Backend = { origin?: string; token?: string };
@@ -79,6 +80,10 @@ export async function forwardPublicRequest(request: Request, backend: Backend, f
     const outgoing = new Headers({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
     if (auth) for (const cookie of response.headers.getSetCookie()) if (/^(?:__Secure-)?portfolio\.session_token=/.test(cookie)) outgoing.append('set-cookie', cookie);
     const retryAfter = response.headers.get('retry-after'); if (retryAfter) outgoing.set('retry-after', retryAfter);
+    if (response.ok && route === 'admin/properties' && request.method === 'GET') {
+      const items = await response.json();
+      return Response.json(Array.isArray(items) ? items.filter(item => !isDeleted(item)) : items, { headers: outgoing });
+    }
     if (response.ok && route === 'catalog' && destination.searchParams.get('brand') === 'construalv') {
       const data = await response.json();
       if (Array.isArray(data.properties)) data.properties = data.properties.map(rentalListing);
