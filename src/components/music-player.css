@@ -609,3 +609,10 @@
     top: max(82px, calc(72px + env(safe-area-inset-top)));
   }
 }
+@media (min-width: 541px) and (min-height: 500px) {
+  .site-header.is-landing:not(.is-scrolled) ~ .music-widget.auto-corner {
+    top: 184px;
+    bottom: auto;
+    right: max(24px, calc(4vw + 12px));
+  }
+}
