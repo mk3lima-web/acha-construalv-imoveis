@@ -31,7 +31,8 @@ test('Public panel access uses invite-only Better Auth, persisted owner credenti
  const catalog = await f.call('/api/admin/properties', 'GET', undefined, cookie); assert.equal(catalog.status, 200);
  const property = (await catalog.json())[0];
  assert.equal((await f.call(`/api/admin/properties/${property.id}`, 'PUT', { ...property, priceCents: 99000000, priceVisibility: 'show' }, cookie)).status, 200);
- assert.equal((await (await f.call('/api/catalog?brand=construalv')).json()).properties.find((p: any) => p.id === property.id).priceCents, 99000000);
+ assert.equal((await (await f.call('/api/catalog?brand=acha')).json()).properties.find((p: any) => p.id === property.id).priceCents, 99000000);
+ assert.equal((await (await f.call('/api/catalog?brand=construalv')).json()).properties.find((p: any) => p.id === property.id).priceCents, null);
  assert.equal((await f.call('/api/auth/sign-out', 'POST', {}, cookie)).status, 200);
  assert.equal((await f.call('/api/admin/properties', 'GET', undefined, cookie)).status, 401);
  const login = await f.call('/api/auth/sign-in/email', 'POST', { email: credentials.email, password: credentials.password }); assert.equal(login.status, 200, await login.clone().text());

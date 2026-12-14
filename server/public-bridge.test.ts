@@ -110,3 +110,19 @@ test('Shared listings do not disclose sale prices as rent and exclusive rental p
   const data = await response.json();
   assert.deepEqual(data.properties,[{...sale,priceCents:null,priceVisibility:'on_request'},rent]);
 });
+
+test('Each brand has its own canonical and structured offer with safe listing titles', async () => {
+  const { metadata, seoHead } = await import('../src/seo');
+  const { initialProperties } = await import('./catalog');
+  const p = { ...initialProperties[0], title: 'Casa </script><script>test</script>', priceVisibility: 'show' as const, priceCents: 50000000 };
+  const rent = metadata('construalv', '/construalv/imovel/' + p.id, [p]);
+  const sale = metadata('acha', '/imovel/' + p.id, [p]);
+  assert.match(rent.canonical, /construalv\/imovel\//);
+  assert.notEqual(sale.canonical, rent.canonical);
+  assert.equal(rent.schema.offers?.price, undefined);
+  assert.equal(sale.schema.offers?.price, 500000);
+  assert.match(sale.schema.offers!.businessFunction, /#Sell$/);
+  assert.match(rent.schema.offers!.businessFunction, /#LeaseOut$/);
+  assert.doesNotMatch(seoHead(rent), /<script>test/);
+  assert.equal(metadata('construalv','/construalv/imovel/removido', [p]).index,false);
+});

@@ -32,3 +32,22 @@ O backend continua sendo necessário à operação dos sites. A hospedagem Verce
 Depois de publicar, conferir as duas páginas, detalhes diretos, ativos, catálogo, envio de um interesse controlado e o login público, bloqueio de visitantes e fluxo autenticado do painel. As confirmações HTTP não substituem QA visual em navegador.
 
 A integração automática GitHub → Vercel depende de vincular o repositório na conta Vercel. Publicar o mesmo código por upload direto é possível enquanto essa vinculação não estiver configurada. Nunca alterar o público do repositório ou a proteção do projeto como efeito colateral de uma vinculação.
+
+## Venda e locação
+
+O Acha Seu Imóvel atende compradores. A Construalv atende locatários em `/construalv`. Os dois sites usam o mesmo cadastro de imóveis. Marque somente as marcas em que cada imóvel deve aparecer. Ao alterar a finalidade de um anúncio, confira o preço antes de publicar.
+
+- Em um anúncio exclusivo do Acha, o valor é de venda.
+- Em um anúncio exclusivo da Construalv, o valor é o aluguel por mês.
+- Em um anúncio compartilhado, o preço de venda fica no Acha e o aluguel aparece sob consulta. Use duas referências separadas para publicar os dois valores do mesmo imóvel.
+
+Os favoritos e os limites de orçamento são independentes. A função `api/listings.ts` lê o catálogo publicado para gerar os metadados, os links canônicos, as páginas de detalhes e o arquivo `/sitemap.xml`. A origem pública dos links fica em `src/seo.ts` e `public/robots.txt`. Se o domínio mudar, atualize ambos e a configuração do backend.
+
+## Atendimento da Construalv no Deskcomm
+
+1. Cadastre a cidade e a UF do imóvel. Os formulários da página de detalhes usam a cidade do imóvel consultada pelo servidor. Consultas gerais permitem escolher uma das cidades publicadas.
+2. No Deskcomm, mantenha um setor chamado `Locação · Cidade/UF` para cada praça atendida. Vincule ao setor os usuários ativos que atendem aquela cidade. Use o mesmo nome da cidade cadastrado no imóvel.
+3. Na entrada pelo webhook da Construalv, a regra `construalv_locacao_por_cidade` identifica o setor pela primeira linha da mensagem. O gateway monta essa linha antes da assinatura no serviço de catálogo. O identificador do envio é preservado em novas tentativas.
+4. A regra escolhe um integrante ativo do setor para cada novo contato sem responsável, preservando atribuições explícitas. Quando faltam cidade, setor ou atendente, confira a etiqueta `Triagem de locação` no funil Construalv. A inclusão de usuários vale para os próximos contatos. Os anteriores precisam de revisão manual.
+
+A regra do banco está na migração do projeto Deskcomm e é limitada à organização, à fonte e ao funil da Construalv. Alterar o nome do setor ou recriar a fonte exige rever o vínculo. O deploy do site não executa migrações no CRM.

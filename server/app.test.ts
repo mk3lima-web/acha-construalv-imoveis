@@ -27,12 +27,12 @@ test('Only the configured owner can initialize and edit the panel', async () => 
   assert.equal((await f.call('/api/admin/properties', 'GET', undefined, 'owner')).status, 200);
   f.sqlite.close();
 });
-test('Price persists across brands and concurrent stale writes are rejected', async () => {
+test('Sale price persists only on Acha and concurrent stale writes are rejected', async () => {
   const f = fixture(); await f.claim();
   const p = (await (await f.call('/api/admin/properties', 'GET', undefined, 'owner')).json())[0];
   const body = { ...p, priceCents: 123456789, priceVisibility: 'show' };
   assert.equal((await f.call(`/api/admin/properties/${p.id}`, 'PUT', body, 'owner')).status, 200);
-  for (const brand of ['acha', 'construalv']) { const c = await (await f.call(`/api/catalog?brand=${brand}`)).json(); assert.equal(c.properties.find((v: any) => v.id === p.id).priceCents, 123456789); }
+  for (const brand of ['acha', 'construalv']) { const c = await (await f.call(`/api/catalog?brand=${brand}`)).json(); assert.equal(c.properties.find((v: any) => v.id === p.id).priceCents, brand === 'acha' ? 123456789 : null); }
   assert.equal((await f.call(`/api/admin/properties/${p.id}`, 'PUT', body, 'owner')).status, 409);
   const persisted = f.sqlite.prepare('SELECT price_cents,version FROM properties WHERE id=?').get(p.id);
   assert.equal(persisted?.price_cents, 123456789); assert.equal(persisted?.version, 2);
@@ -58,6 +58,7 @@ test('A recorded interest survives absent CRM and repeated submissions do not du
 test('Webhook delivery signs exact bytes and records server confirmation', async () => {
   const f = fixture(); await f.call('/api/leads', 'POST', { externalId: 'delivery-1234567890', brand: 'construalv', propertyId: 'casa-teresopolis', name: 'Pessoa', phone: '+5551999999999', privacyConsent: true });
   const raw = (f.sqlite.prepare('SELECT payload FROM leads').get()?.payload as string);
+  assert.equal(JSON.parse(raw).mensagem, '[Locação | Porto Alegre/RS]');
   let calls = 0;
   const fakeFetch: typeof fetch = async (url, init) => { calls++; assert.equal(url, 'https://crm.example.com/api/v1/webhooks/in/token1234'); assert.equal(init?.body, raw); assert.equal(new Headers(init?.headers).get('x-deskcomm-signature'), createHmac('sha256', 'test-secret').update(raw).digest('hex')); return new Response('{"data":{"lead_id":"ok"}}', { status: 200 }); };
   const env = { ...f.env, DESKCOMM_CONSTRUALV_URL: 'https://crm.example.com/api/v1/webhooks/in/token1234', DESKCOMM_CONSTRUALV_SECRET: 'test-secret' };
