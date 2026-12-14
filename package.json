@@ -1,0 +1,43 @@
+{
+  "name": "imobiliaria-experiencias",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx server/local.ts",
+    "build": "tsc --noEmit && vite build && node scripts/build-worker.mjs",
+    "test": "tsx --test server/app.test.ts server/public-bridge.test.ts server/panel-auth.test.ts src/App.test.tsx",
+    "db:generate": "drizzle-kit generate",
+    "build:vercel": "tsc --noEmit && vite build",
+    "package:sites": "node scripts/package-site.mjs"
+  },
+  "dependencies": {
+    "@gsap/react": "2.1.2",
+    "@radix-ui/react-dialog": "^1.1.6",
+    "@radix-ui/react-tabs": "^1.1.3",
+    "better-auth": "^1.7.22",
+    "clsx": "^2.1.1",
+    "drizzle-orm": "^0.45.2",
+    "gsap": "3.15.1",
+    "lucide-react": "^0.468.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "swiper": "11.2.10"
+  },
+  "devDependencies": {
+    "@types/jsdom": "27.0.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "drizzle-kit": "^0.31.10",
+    "esbuild": "^0.25.0",
+    "jsdom": "27.4.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.0.0"
+  },
+  "engines": {
+    "node": "24.x"
+  }
+}

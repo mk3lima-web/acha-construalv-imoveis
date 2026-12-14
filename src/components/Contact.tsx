@@ -1,0 +1,35 @@
+import { useState } from 'react';
+import { ArrowUpRight, Check, LoaderCircle } from 'lucide-react';
+import { api } from '../api';
+import type { Brand, Property } from '../types';
+import { Modal } from './Modal';
+export function Contact({ brand, property, onClose }: { brand: Brand; property: Property | null; onClose: () => void }) {
+  const [success, setSuccess] = useState(false);
+  return <Modal open onClose={onClose} title={success ? 'Interesse registrado.' : property ? 'Vamos conhecer esse imóvel?' : 'Vamos encontrar seu próximo lugar?'} description={success ? 'Sua solicitação está salva para a equipe dar continuidade ao atendimento.' : property ? property.title : 'Conte o que você procura. Deixe um contato para a equipe responder.'} className="contact-modal"><ContactForm brand={brand} property={property} onClose={onClose} onSuccess={() => setSuccess(true)} /></Modal>;
+}
+export function ContactForm({ brand, property, onClose, onSuccess }: { brand: Brand; property: Property | null; onClose: () => void; onSuccess?: () => void }) {
+  const [id] = useState(() => crypto.randomUUID());
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [success, setSuccess] = useState(false);
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setBusy(true); setError('');
+    const form = new FormData(e.currentTarget), values = Object.fromEntries(form);
+    try {
+      const params = new URLSearchParams(location.search), utm: Record<string, string> = {};
+      params.forEach((v, k) => { if (k.startsWith('utm_')) utm[k] = v; });
+      await api('/api/leads', { method: 'POST', body: JSON.stringify({ ...values, externalId: id, brand, propertyId: property?.id, privacyConsent: form.get('privacyConsent') === 'on', utm }) });
+      setSuccess(true); onSuccess?.();
+    } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+  }
+  return <>{success ? <div className="success-message" role="status"><h3>Interesse registrado.</h3><span className="success-icon"><Check /></span><p>Obrigado pelo contato. Se você pediu uma visita, o horário ainda será combinado com a equipe.</p><button className="button primary" onClick={onClose}>Continuar explorando <ArrowUpRight size={18} /></button></div> : <form onSubmit={submit} className="contact-form">
+      {property && <div className="contact-property"><img src={property.images[0]} alt="" /><div><strong>{property.title}</strong><span>{[property.neighborhood, property.city].filter(Boolean).join(', ')}</span></div></div>}
+      <label>Seu nome<input name="name" required maxLength={120} autoComplete="name" placeholder="Como podemos chamar você?" /></label>
+      <div className="form-grid"><label>WhatsApp<input name="phone" required type="tel" defaultValue="+55 " autoComplete="tel" placeholder="+55 51 99999-9999" /></label><label><span>E-mail <span className="muted">(opcional)</span></span><input name="email" type="email" autoComplete="email" maxLength={180} placeholder="voce@exemplo.com" /></label></div>
+      <label>O que você deseja?<select name="interest"><option value="informacoes">Receber mais informações</option><option value="visita">Solicitar uma visita</option></select></label>
+      <label>Sua mensagem<textarea name="message" rows={3} maxLength={2000} placeholder="O que é importante para você no próximo imóvel?" /></label>
+      <label className="honeypot" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
+      <label className="checkbox-label"><input type="checkbox" name="privacyConsent" required /><span>Autorizo o uso destes dados para responder ao meu interesse. <a href="/privacidade" target="_blank" rel="noreferrer">Como usamos seus dados</a>.</span></label>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <button className="button primary full-width" disabled={busy}>{busy ? <LoaderCircle className="spin" size={18} /> : <ArrowUpRight size={18} />}{busy ? 'Registrando…' : 'Enviar interesse'}</button>
+    </form>}
+  </>;
+}

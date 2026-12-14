@@ -1,0 +1,16 @@
+.git
+.openai
+.data
+.env*
+!.env.example
+dist
+node_modules
+outputs
+*.log
+*.bundle
+*.zip
+
+# Visual review evidence is local; source audit stays in design docs.
+cook/
+
+.reanimate/

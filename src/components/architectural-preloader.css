@@ -1,0 +1,32 @@
+/* Hidokmeh-inspired ordered-dither reveal, in the approved brand navy. */
+.architectural-entry.pixel-entry {
+  --entry-surface: #020f59;
+  --entry-ink: #f4f4f4;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--entry-surface);
+  color: var(--entry-ink);
+}
+.architectural-entry.pixel-entry.is-painted { background: transparent; }
+.entry-pixel-mask { position: absolute; inset: 0; display: block; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+/* This is only the readiness probe for the real hero photograph. */
+.architectural-window { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.architectural-window img { width: 1px; height: 1px; }
+.entry-brand { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.entry-brand .brandmark { gap: 12px; }
+.entry-brand .brand-symbol { width: 35px; height: 44px; }
+.entry-brand .brandmark > span:last-child { font-size: 40px; letter-spacing: -.04em; }
+.entry-brand .brandmark .construalv-word { font-size: 32px; }
+.entry-brand .brand-sub { font-size: 8px; letter-spacing: .16em; margin-top: 9px; }
+.entry-line { position: absolute; width: 130px; height: 1px; left: calc(50% - 65px); bottom: max(40px, env(safe-area-inset-bottom)); overflow: hidden; background: rgb(244 244 244 / .2); }
+.entry-line > span { display: block; width: 100%; height: 100%; background: currentColor; transform: scaleX(0); transform-origin: left; }
+.architectural-note { position: absolute; left: max(28px, env(safe-area-inset-left)); bottom: max(32px, env(safe-area-inset-bottom)); margin: 0; font: 400 11px/1.6 var(--display); letter-spacing: .02em; }
+@media (max-width: 600px) {
+  .entry-brand .brandmark > span:last-child { font-size: 34px; }
+  .entry-brand .brandmark .construalv-word { font-size: 28px; }
+  .architectural-note { left: max(20px, env(safe-area-inset-left)); bottom: max(28px, env(safe-area-inset-bottom)); font-size: 11px; }
+  .entry-line { bottom: max(72px, env(safe-area-inset-bottom)); width: 100px; left: calc(50% - 50px); }
+}
