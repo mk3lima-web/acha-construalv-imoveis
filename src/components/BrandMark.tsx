@@ -6,7 +6,7 @@ export function BrandMark({ brand, light = false }: { brand: Brand; light?: bool
       className="brandmark"
       src={`/marcas/${brand}/logo-${light ? 'branca' : 'azul'}.svg`}
       alt={brand === 'acha' ? 'Acha Seu Imóvel' : 'Construalv Imóveis'}
-      width={brand === 'acha' ? 170 : 256}
+      width={brand === 'acha' ? 170 : 262}
       height={66}
     />
   );
