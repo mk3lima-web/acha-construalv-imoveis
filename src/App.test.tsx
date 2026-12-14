@@ -1087,3 +1087,31 @@ test('Sale and rental navigation switches metadata, city selection, budget and b
     assert.ok(win.document.querySelector('.contact-property'));
   } finally { await app.close(); }
 });
+
+test('Switching songs leaves only one paused player and resets the prior track error', async () => {
+  const { MusicPlayer } = await import('./components/Media');
+  const original = globalThis.fetch;
+  const container = win.document.createElement('div');
+  const root = createRoot(container);
+  try {
+    globalThis.fetch = async () => Response.json({
+      enabled: true, version: 1,
+      tracks: ['one', 'two'].map(title => ({ title, url: 'https://music.example/' + title + '.mp3' })),
+    });
+    await act(async () => { root.render(<MusicPlayer settings={defaultSettings('acha')} />); });
+    assert.equal(container.querySelector('audio'), null);
+    await act(async () => container.querySelector<HTMLButtonElement>('.music-trigger')!.click());
+    await act(async () => { container.querySelector('audio')!.dispatchEvent(new win.Event('error')); });
+    assert.equal(container.querySelector('.music-panel p')!.hasAttribute('hidden'), false);
+    await act(async () => container.querySelectorAll<HTMLButtonElement>('.music-list button')[1].click());
+    assert.equal(container.querySelectorAll('audio').length, 1);
+    assert.equal(container.querySelector('audio')!.src, 'https://music.example/two.mp3');
+    assert.equal(container.querySelector('audio')!.autoplay, false);
+    assert.equal(container.querySelector('.music-panel p')!.hasAttribute('hidden'), true);
+    await act(async () => container.querySelector<HTMLButtonElement>('.music-trigger')!.click());
+    assert.equal(container.querySelector('audio'), null);
+  } finally {
+    globalThis.fetch = original;
+    await act(async () => root.unmount());
+  }
+});

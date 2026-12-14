@@ -457,7 +457,7 @@ textarea:focus-visible,
   height: 188px;
   align-items: end;
   margin-top: 18px;
-  gap: 1.1%;
+  gap: 0;
   background: repeating-linear-gradient(to top, #e8edf4 0px, #e8edf4 1px, transparent 1px, transparent 25%);
 }
 .activity-chart button {

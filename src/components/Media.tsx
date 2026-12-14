@@ -168,7 +168,7 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
             />
           )}
           {source.kind === 'Áudio' ? (
-            <p key={source.src} hidden>
+            <p key={'error-' + source.src} hidden>
               Esta faixa não está disponível no momento.
             </p>
           ) : (
