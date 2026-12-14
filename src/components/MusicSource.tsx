@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { trackSource } from '../library';
 
-type Source = NonNullable<ReturnType<typeof trackSource>>;
-export type Controls = { play: () => void; pause: () => void; next?: () => void; previous?: () => void };
+type Source = Exclude<NonNullable<ReturnType<typeof trackSource>>, { kind: 'YouTube' }>;
+export type Controls = { play: () => void; pause: () => void };
 type Events = {
   start: boolean;
   controls: MutableRefObject<Controls | null>;
@@ -11,22 +11,6 @@ type Events = {
   ended: () => void;
   failed: () => void;
   blocked: () => void;
-};
-type YoutubePlayer = {
-  playVideo(): void;
-  pauseVideo(): void;
-  destroy(): void;
-  nextVideo(): void;
-  previousVideo(): void;
-  getPlaylist(): string[] | null;
-  getPlaylistIndex(): number;
-  getPlayerState(): number;
-};
-type YoutubeAPI = {
-  Player: new (
-    node: HTMLIFrameElement,
-    options: { host: string; events: Record<string, (event: { data: number }) => void> },
-  ) => YoutubePlayer;
 };
 type SpotifyPlayer = {
   play(): void;
@@ -47,11 +31,9 @@ type SpotifyAPI = {
   ): void;
 };
 type MusicAPIs = Window & {
-  YT?: YoutubeAPI;
-  onYouTubeIframeAPIReady?: () => void;
   onSpotifyIframeApiReady?: (api: SpotifyAPI) => void;
 };
-let youtube: Promise<YoutubeAPI> | undefined, spotify: Promise<SpotifyAPI> | undefined;
+let spotify: Promise<SpotifyAPI> | undefined;
 
 function loadApi<T>(src: string, install: (ready: (api: T) => void) => void) {
   return new Promise<T>((resolve, reject) => {
@@ -73,20 +55,6 @@ function loadApi<T>(src: string, install: (ready: (api: T) => void) => void) {
     };
     document.head.appendChild(script);
   });
-}
-function loadYoutube() {
-  const host = window as MusicAPIs;
-  if (host.YT?.Player) return Promise.resolve(host.YT);
-  return (youtube ??= loadApi<YoutubeAPI>('https://www.youtube.com/iframe_api', (ready) => {
-    const previous = host.onYouTubeIframeAPIReady;
-    host.onYouTubeIframeAPIReady = () => {
-      previous?.();
-      if (host.YT) ready(host.YT);
-    };
-  }).catch((error) => {
-    youtube = undefined;
-    throw error;
-  }));
 }
 function loadSpotify() {
   return (spotify ??= loadApi<SpotifyAPI>('https://open.spotify.com/embed/iframe-api/v1', (ready) => {
@@ -156,50 +124,25 @@ export function MusicSource({ source, title, events }: { source: Source; title: 
       };
       if (requested) controls.current.play();
       cleanup = () => player.pause();
-    } else if (source.kind === 'YouTube') {
-      const frame = document.createElement('iframe');
-      frame.title = title;
-      frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
-      frame.referrerPolicy = 'strict-origin-when-cross-origin';
-      frame.src = src + '&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
-      host.replaceChildren(frame);
-      loadYoutube()
-        .then((api) => {
-          if (!live) return;
-          const player = new api.Player(frame, {
-            host: 'https://www.youtube-nocookie.com',
-            events: {
-              onReady: () => {
-                if (!live) return;
-                const list = src.includes('videoseries?');
-                controls.current = {
-                  play: () => player.playVideo(),
-                  pause: () => player.pauseVideo(),
-                  ...(list ? { next: () => player.nextVideo(), previous: () => player.previousVideo() } : {}),
-                };
-                if (player.getPlayerState() === 1) playing();
-                else if (requested && !began) player.playVideo();
-              },
-              onStateChange: ({ data }) => {
-                if (data === 1) playing();
-                if (data === 2) paused();
-                if (
-                  data === 0 &&
-                  (!src.includes('videoseries?') ||
-                    player.getPlaylistIndex() + 1 >= (player.getPlaylist()?.length || 0))
-                )
-                  ended();
-              },
-              onAutoplayBlocked: blocked,
-              onError: fail,
-            },
-          });
-          cleanup = () => player.destroy();
-        })
-        .catch(fail);
     } else {
       const target = document.createElement('div');
       host.replaceChildren(target);
+      // The SDK creates a lazy iframe. A compact audio controller has no visible
+      // embed until an error, so request it as soon as the listener opens the queue.
+      const observer = new MutationObserver(() => {
+        const frame = host.querySelector('iframe');
+        if (frame) {
+          frame.loading = 'eager';
+          observer.disconnect();
+        }
+      });
+      observer.observe(host, { childList: true, subtree: true });
+      const readyTimeout = window.setTimeout(fail, 18000);
+      const disconnect = () => {
+        observer.disconnect();
+        window.clearTimeout(readyTimeout);
+      };
+      cleanup = disconnect;
       loadSpotify()
         .then((api) => {
           if (!live) return;
@@ -208,8 +151,12 @@ export function MusicSource({ source, title, events }: { source: Source; title: 
               player.destroy();
               return;
             }
-            cleanup = () => player.destroy();
+            cleanup = () => {
+              disconnect();
+              player.destroy();
+            };
             player.addListener('ready', () => {
+              disconnect();
               if (!live) return;
               controls.current = { play: () => player.play(), pause: () => player.pause() };
               if (requested) player.play();
@@ -229,6 +176,7 @@ export function MusicSource({ source, title, events }: { source: Source; title: 
         })
         .catch(() => {
           if (!live) return;
+          disconnect();
           const frame = document.createElement('iframe');
           frame.title = title;
           frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
@@ -283,9 +231,6 @@ export function MusicSource({ source, title, events }: { source: Source; title: 
       )}
     </>
   ) : (
-    <div
-      ref={mount}
-      className={'music-embed ' + (source.kind === 'YouTube' ? 'video-source' : 'spotify-source')}
-    />
+    <div ref={mount} className="music-embed spotify-source" />
   );
 }

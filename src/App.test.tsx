@@ -1130,3 +1130,41 @@ test('The queue collapses only on playback, can be pinned and keeps one audio el
     await act(async () => root.unmount());
   }
 });
+
+test('Optional clips never mount video or enter the audio queue, even on a legacy YouTube-only site', async () => {
+  const { MusicPlayer } = await import('./components/Media');
+  const original = globalThis.fetch;
+  const container = win.document.createElement('div');
+  const root = createRoot(container);
+  const videoUrl = 'https://youtu.be/12345678901';
+  try {
+    for (const legacy of [false, true]) {
+      globalThis.fetch = async () => Response.json({
+        enabled: true, version: 2,
+        tracks: [
+          ...(legacy ? [] : [{ title: 'Audio', url: 'https://music.example/one.mp3', videoUrl }]),
+          { title: 'Clip', url: videoUrl },
+        ],
+      });
+      await act(async () => { root.render(<MusicPlayer key={String(legacy)} settings={defaultSettings('acha')} />); });
+      await act(async () => container.querySelector<HTMLButtonElement>('.music-trigger')!.click());
+      assert.equal(container.querySelector('iframe'), null);
+      assert.equal(container.querySelectorAll('audio').length, legacy ? 0 : 1);
+      assert.equal(container.querySelectorAll('a[href="'+videoUrl+'"]').length, legacy ? 1 : 2);
+      assert.equal(container.querySelector('[aria-label="Próxima faixa"]'), null);
+      if (legacy) continue;
+      const audio = container.querySelector('audio')!;
+      await act(async () => { audio.dispatchEvent(new win.Event('playing')); });
+      await act(async () => container.querySelector<HTMLButtonElement>('.dock-grip')!.click());
+      assert.ok(container.querySelector('.music-peek'));
+      assert.equal(container.querySelector('audio'),audio);
+      await act(async () => container.querySelector<HTMLButtonElement>('.music-peek')!.click());
+      assert.equal(container.querySelector('.music-peek'),null);
+      assert.equal(container.querySelector('audio'),audio);
+      assert.ok(container.querySelector('[aria-label="Pausar música"]'));
+    }
+  } finally {
+    globalThis.fetch = original;
+    await act(async () => root.unmount());
+  }
+});

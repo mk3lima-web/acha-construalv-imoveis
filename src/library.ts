@@ -1,4 +1,4 @@
-export type Track = { title: string; url: string; artist?: string; cover?: string };
+export type Track = { title: string; url: string; artist?: string; cover?: string; videoUrl?: string };
 export type Library = { version: number; enabled: boolean; tracks: Track[] };
 export type PageViews = { day: string; brand: 'acha' | 'construalv'; page: string; views: number };
 export const emptyLibrary: Library = { version: 0, enabled: false, tracks: [] };

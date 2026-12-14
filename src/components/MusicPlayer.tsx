@@ -3,6 +3,8 @@ import {
   ArrowUpRight,
   ChevronDown,
   GripVertical,
+  GripHorizontal,
+  Film,
   ListMusic,
   Music2,
   Pause,
@@ -16,6 +18,7 @@ import {
 import { api } from '../api';
 import { trackSource, type Library, type Track } from '../library';
 import type { BrandSettings } from '../types';
+import { useMusicPosition } from './useMusicPosition';
 import { MusicSource, type Controls } from './MusicSource';
 
 const normalize = (s: string) =>
@@ -25,7 +28,7 @@ const normalize = (s: string) =>
     .toLowerCase()
     .trim();
 function Artwork({ track }: { track: Track }) {
-  const source = trackSource(track.url);
+  const source = trackSource(track.videoUrl || track.url);
   const src = track.cover || (source?.kind === 'YouTube' ? source.thumbnail : '');
   const [failed, setFailed] = useState('');
   return (
@@ -47,14 +50,13 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
     [started, setStarted] = useState(false);
   const [search, setSearch] = useState(''),
     [error, setError] = useState('');
-  const [corner, setCorner] = useState<number | null>(null);
+
   const [pinned, setPinned] = useState(false);
   const [pending, setPending] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const root = useRef<HTMLElement>(null),
     controls = useRef<Controls | null>(null);
-  const pointer = useRef<{ x: number; y: number } | null>(null),
-    dragged = useRef(false);
+  const position = useMusicPosition(root);
   const running = useRef(false);
   const expanded = mode === 'list';
   useEffect(() => {
@@ -66,9 +68,9 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
       .catch(() => {});
     return () => controller.abort();
   }, [settings.brand]);
-  const items: Track[] = [...(library?.enabled ? library.tracks : [])];
+  const allTracks: Track[] = [...(library?.enabled ? library.tracks : [])];
   if (settings.musicEnabled && settings.playlistId) {
-    items.push({
+    allTracks.push({
       title: settings.musicTitle,
       url:
         settings.musicProvider === 'spotify'
@@ -76,11 +78,15 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
           : 'https://www.youtube.com/playlist?list=' + settings.playlistId,
     });
   }
+  const items = allTracks.filter((t) => {
+    const kind = trackSource(t.url)?.kind;
+    return kind === 'Áudio' || kind === 'Spotify';
+  });
+  const links = allTracks.filter((t) => trackSource(t.url)?.kind === 'YouTube');
   const index = items[selection.index] ? selection.index : 0;
   const current = items[index],
     source = current && trackSource(current.url);
-  const providerList = source?.kind === 'YouTube' && source.src.includes('videoseries?');
-  const multiple = items.length > 1 || providerList;
+  const multiple = items.length > 1;
 
   function stop() {
     controls.current?.pause();
@@ -88,7 +94,6 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
     setPlaying(false);
     setStarted(false);
     setMode('idle');
-    setCorner(null);
     setPinned(false);
     setPending(false);
     setError('');
@@ -118,7 +123,7 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
     return () => window.removeEventListener('property-video-play', interrupt);
   }, [started, index]);
   useEffect(() => {
-    if (!expanded) return;
+    if (!expanded || position.edge) return;
     const outside = (event: PointerEvent) => {
       if (!pinned && !root.current?.contains(event.target as Node)) collapse();
     };
@@ -133,17 +138,17 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
       window.removeEventListener('keydown', escape);
       window.removeEventListener('popstate', collapse);
     };
-  }, [expanded, started, playing, pinned, index]);
+  }, [expanded, started, playing, pinned, index, position.edge]);
   useEffect(() => {
-    if (!expanded) return;
+    if (!expanded || position.edge) return;
     const list = root.current?.querySelector<HTMLElement>('.music-list');
     const active = list?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (list)
       list.scrollTop = active
         ? Math.max(0, active.offsetTop - (list.clientHeight - active.clientHeight) / 2)
         : 0;
-  }, [expanded, index, search]);
-  if (!source) return null;
+  }, [expanded, index, search, position.edge]);
+  if ((!source && !links.length) || source?.kind === 'YouTube') return null;
   function play() {
     if (!controls.current) {
       setError('');
@@ -171,7 +176,6 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
   }
   function advance(delta: number) {
     if (items.length > 1) select((index + delta + items.length) % items.length);
-    else if (providerList) (delta > 0 ? controls.current?.next : controls.current?.previous)?.();
   }
   function onPlay() {
     if (running.current) return;
@@ -209,11 +213,28 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
     onPause();
     setError('Toque em reproduzir para ouvir esta faixa.');
   }
-  const filtered = items
-    .map((track, i) => ({ track, i }))
-    .filter(({ track }) => normalize(track.title + ' ' + (track.artist || '')).includes(normalize(search)));
-  const showVideo = source.kind === 'YouTube' && (expanded || playing || pending);
+  const matches = (track: Track) =>
+    normalize(track.title + ' ' + (track.artist || '')).includes(normalize(search));
+  const filtered = items.map((track, i) => ({ track, i })).filter(({ track }) => matches(track));
+  const clips = links.filter(matches);
   const compact = mode === 'dock';
+  const single = allTracks.length === 1;
+  const canWatch = current?.videoUrl && trackSource(current.videoUrl)?.kind === 'YouTube';
+  function beforeVideo() {
+    controls.current?.pause();
+    onPause();
+    collapse();
+  }
+  const grip = (
+    <button
+      className="dock-grip"
+      aria-label="Recolher na borda"
+      title="Arraste ou toque para recolher na borda"
+      onClick={position.park}
+    >
+      <GripVertical size={18} />
+    </button>
+  );
   const playControl = (
     <button
       className="dock-play"
@@ -236,9 +257,29 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
   return (
     <aside
       ref={root}
-      className={'music-widget ' + (expanded ? '' : corner === null ? 'auto-corner' : 'corner-' + corner)}
+      className={
+        'music-widget ' +
+        (expanded || position.style ? '' : 'auto-corner ') +
+        (position.edge ? 'at-edge' : '')
+      }
+      style={position.style}
+      {...position.bindings}
       aria-label="Música do site"
     >
+      {position.edge && (
+        <button
+          className={'music-peek peek-' + position.edge}
+          aria-label="Mostrar player de música"
+          title="Mostrar player"
+          onClick={position.reveal}
+        >
+          {position.edge === 'top' || position.edge === 'bottom' ? (
+            <GripHorizontal size={20} />
+          ) : (
+            <GripVertical size={20} />
+          )}
+        </button>
+      )}
       {mode === 'idle' ? (
         <button
           className="music-trigger"
@@ -254,17 +295,18 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
           className={
             'music-panel ' +
             (expanded ? 'is-expanded' : 'is-mini') +
-            (showVideo ? ' with-video' : '') +
+            (single ? ' one-song' : '') +
             (playing ? ' is-playing' : '')
           }
         >
           {expanded && (
             <div className="queue-top">
               <div className="music-panel-head">
-                <div>
-                  <strong>Escolha sua música</strong>
+                {grip}
+                <div className="queue-handle">
+                  <strong>{single ? 'Sua trilha sonora' : 'Escolha sua música'}</strong>
                   <small>
-                    {items.length} {items.length === 1 ? 'faixa' : 'faixas'} ·{' '}
+                    {items.length > 1 ? items.length + ' faixas · ' : ''}
                     {settings.brand === 'acha' ? 'Acha Seu Imóvel' : 'Construalv'}
                   </small>
                 </div>
@@ -285,7 +327,7 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
                   {started ? <ChevronDown size={21} /> : <X size={20} />}
                 </button>
               </div>
-              {items.length > 4 && (
+              {allTracks.length > 4 && (
                 <div className="song-filter">
                   <Search size={16} />
                   <input
@@ -302,9 +344,11 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
                   <button
                     key={i}
                     aria-label={
-                      (i === index && playing ? 'Pausar ' : 'Ouvir ') +
-                      track.title +
-                      (track.artist ? ' · ' + track.artist : '')
+                      single
+                        ? playing ? 'Pausar música' : 'Reproduzir música'
+                        : (i === index && playing ? 'Pausar ' : 'Ouvir ') +
+                          track.title +
+                          (track.artist ? ' · ' + track.artist : '')
                     }
                     aria-pressed={i === index}
                     onClick={() => select(i)}
@@ -314,7 +358,15 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
                       <b>{track.title}</b>
                       <small>{track.artist || trackSource(track.url)?.kind}</small>
                     </span>
-                    {i === index && playing ? (
+                    {single ? (
+                      <span className="single-action" aria-hidden="true">
+                        {playing ? (
+                          <Pause size={17} fill="currentColor" />
+                        ) : (
+                          <Play size={17} fill="currentColor" />
+                        )}
+                      </span>
+                    ) : i === index && playing ? (
                       <span className="sound-bars" aria-label="Tocando">
                         <i />
                         <i />
@@ -326,84 +378,89 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
                     )}
                   </button>
                 ))}
-                {!filtered.length && <small className="song-empty">Nenhuma faixa encontrada.</small>}
+                {clips.map((track, i) => (
+                  <a
+                    className="music-clip"
+                    key={i}
+                    href={track.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={beforeVideo}
+                  >
+                    <Artwork track={track} />
+                    <span className="song-name">
+                      <b>{track.title}</b>
+                      <small>Ver no YouTube</small>
+                    </span>
+                    <ArrowUpRight size={17} />
+                  </a>
+                ))}
+                {!filtered.length && !clips.length && (
+                  <small className="song-empty">Nenhuma faixa encontrada.</small>
+                )}
               </div>
             </div>
           )}
-          <div className={'music-stage ' + (showVideo ? 'has-youtube' : '')} hidden={compact && !showVideo}>
-            <MusicSource
-              key={attempt + '-' + index + '-' + source.src}
-              source={source}
-              title={current.title}
-              events={{
-                controls,
-                start: selection.start,
-                playing: onPlay,
-                paused: onPause,
-                ended,
-                failed,
-                blocked,
-              }}
-            />
-          </div>
-          {expanded && (
+          {source && (
+            <div className="music-stage" hidden={compact || (source.kind === 'Spotify' && !error)}>
+              <MusicSource
+                key={attempt + '-' + index + '-' + source.src}
+                source={source}
+                title={current.title}
+                events={{
+                  controls,
+                  start: selection.start,
+                  playing: onPlay,
+                  paused: onPause,
+                  ended,
+                  failed,
+                  blocked,
+                }}
+              />
+            </div>
+          )}
+          {expanded && source && (
             <>
               <p role="status" hidden={!error}>
                 {error}
               </p>
-              <div className="queue-bottom">
-                {source.kind === 'Áudio' ? (
-                  <span>
-                    {index + 1} de {items.length}
-                  </span>
-                ) : (
-                  <a href={current.url} target="_blank" rel="noreferrer">
-                    Abrir no {source.kind} <ArrowUpRight size={13} />
-                  </a>
-                )}
-                <div>
-                  {step(-1)}
-                  {playControl}
-                  {step(1)}
+              {pending && !playing && !error && (
+                <small role="status" className="music-wait">
+                  Carregando música…
+                </small>
+              )}
+              {(canWatch || multiple || source.kind === 'Spotify') && (
+                <div className="queue-bottom">
+                  {canWatch && (
+                    <a href={current.videoUrl} target="_blank" rel="noreferrer" onClick={beforeVideo}>
+                      <Film size={15} /> Ver clipe <ArrowUpRight size={13} />
+                    </a>
+                  )}
+                  {source.kind === 'Spotify' ? (
+                    <a href={current.url} target="_blank" rel="noreferrer" onClick={beforeVideo}>
+                      Spotify <ArrowUpRight size={13} />
+                    </a>
+                  ) : (
+                    !canWatch && (
+                      <span>
+                        {index + 1} de {items.length}
+                      </span>
+                    )
+                  )}
+                  {multiple && (
+                    <div>
+                      {step(-1)}
+                      {playControl}
+                      {step(1)}
+                    </div>
+                  )}
                 </div>
-              </div>
+              )}
             </>
           )}
           {compact && (
             <div className="music-dock">
-              <button
-                aria-label="Mover player para outro canto"
-                title="Arraste ou toque para mover"
-                className="dock-grip"
-                onPointerDown={(event) => {
-                  dragged.current = false;
-                  pointer.current = { x: event.clientX, y: event.clientY };
-                  event.currentTarget.setPointerCapture?.(event.pointerId);
-                }}
-                onPointerUp={(event) => {
-                  const start = pointer.current;
-                  pointer.current = null;
-                  if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) < 8) return;
-                  dragged.current = true;
-                  setCorner(
-                    (event.clientX < window.innerWidth / 2 ? 1 : 0) +
-                      (event.clientY < window.innerHeight / 2 ? 2 : 0),
-                  );
-                }}
-                onClick={() => {
-                  if (!dragged.current)
-                    setCorner(
-                      corner === null
-                        ? root.current!.getBoundingClientRect().left < 40
-                          ? 0
-                          : 1
-                        : (corner + 1) % 4,
-                    );
-                  dragged.current = false;
-                }}
-              >
-                <GripVertical size={16} />
-              </button>
+              {grip}
               <button
                 className="dock-title"
                 aria-label={'Abrir seleção de músicas · ' + current.title}
@@ -411,12 +468,10 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
                 onClick={() => setMode('list')}
               >
                 <Artwork track={current} />
-                {!showVideo && (
-                  <span className="song-name">
-                    <b>{current.title}</b>
-                    <small>{current.artist || (playing ? 'Tocando' : 'Em pausa')}</small>
-                  </span>
-                )}
+                <span className="song-name">
+                  <b>{current.title}</b>
+                  <small>{current.artist || (playing ? 'Tocando' : 'Em pausa')}</small>
+                </span>
                 {error ? (
                   <span className="dock-warning" role="status" aria-label={error}>
                     !

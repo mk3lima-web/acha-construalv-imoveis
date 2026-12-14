@@ -79,11 +79,24 @@ test('Music edits validate capacity, preserve version and handle concurrent chan
   );
   const saved = await (await panelTools(request('save', lib), admin)).json();
   assert.deepEqual(saved.args, { ...lib, tracks: [{ ...track, title: 'Faixa' }] });
-  const withArt = { ...track, artist: ' Aurora ', cover: 'https://example.com/album.jpg' };
+  const withArt = {
+    ...track,
+    artist: ' Aurora ',
+    videoUrl: 'https://youtu.be/12345678901',
+    cover: 'https://example.com/album.jpg',
+  };
   const updated = await (await panelTools(request('save', { ...lib, tracks: [withArt] }), admin)).json();
   assert.deepEqual(updated.args.tracks, [{ ...withArt, artist: 'Aurora', title: 'Faixa' }]);
-  for (const invalid of [{ cover: 'javascript:alert(1)' }, { artist: 'x'.repeat(81) }]) {
-    assert.equal((await panelTools(request('save', { ...lib, tracks: [{ ...track, ...invalid }] }), admin)).status, 400);
+  for (const invalid of [
+    { videoUrl: 'https://example.com/video.mp3' },
+    { videoUrl: 'javascript:bad' },
+    { cover: 'javascript:alert(1)' },
+    { artist: 'x'.repeat(81) },
+  ]) {
+    assert.equal(
+      (await panelTools(request('save', { ...lib, tracks: [{ ...track, ...invalid }] }), admin)).status,
+      400,
+    );
   }
   assert.equal((await panelTools(request('upload', { type: 'invalid' }), admin)).status, 400);
 });

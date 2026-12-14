@@ -13,7 +13,14 @@ export function Tracks({ brand }: { brand: Brand }) {
     [saved, setSaved] = useState(false);
   const [track, setTrack] = useState<Track>({ title: '', url: '' });
   const [editing, setEditing] = useState<number | null>(null);
-  const pending = !!(track.url || track.title || track.artist || track.cover || editing !== null);
+  const pending = !!(
+    track.url ||
+    track.title ||
+    track.artist ||
+    track.cover ||
+    track.videoUrl ||
+    editing !== null
+  );
   function clear() {
     setEditing(null);
     setTrack({ title: '', url: '' });
@@ -38,8 +45,15 @@ export function Tracks({ brand }: { brand: Brand }) {
   }
   function add(item: Track) {
     if (!lib) return;
+    if (!item.url.trim() && item.videoUrl && trackSource(item.videoUrl)?.kind === 'YouTube')
+      item = { ...item, url: item.videoUrl, videoUrl: undefined };
     if (!trackSource(item.url) || !item.title.trim())
       return setError('Informe o título e um link de áudio, YouTube ou Spotify válido.');
+    if (
+      item.videoUrl?.trim() &&
+      (trackSource(item.videoUrl)?.kind !== 'YouTube' || trackSource(item.url)?.kind === 'YouTube')
+    )
+      return setError('Use um link de áudio ou Spotify para ouvir e um link do YouTube para o clipe.');
     if (!validCover(item.cover?.trim() || '')) return setError('Use uma imagem com endereço HTTPS.');
     update({
       tracks:
@@ -112,7 +126,7 @@ export function Tracks({ brand }: { brand: Brand }) {
                   disabled={pending}
                   onClick={(e) => {
                     const area = e.currentTarget.closest('section');
-                    setTrack(t);
+                    setTrack(trackSource(t.url)?.kind === 'YouTube' ? { ...t, videoUrl: t.url, url: '' } : t);
                     setEditing(i);
                     setSaved(false);
                     requestAnimationFrame(() =>
@@ -204,10 +218,10 @@ export function Tracks({ brand }: { brand: Brand }) {
                 )}
               </div>
               <small className="text-secondary">
-                Para vídeos do YouTube, a miniatura aparece automaticamente quando não há capa.
+                Sem capa, usamos a miniatura do clipe quando disponível.
               </small>
               <label className="form-label">
-                Link de áudio, Spotify ou YouTube
+                Link de áudio ou Spotify
                 <input
                   type="url"
                   className="form-control mt-1"
@@ -215,6 +229,21 @@ export function Tracks({ brand }: { brand: Brand }) {
                   maxLength={1200}
                   placeholder="https://"
                   onChange={(e) => setTrack({ ...track, url: e.target.value })}
+                />
+              </label>
+              <small className="text-secondary">
+                Para ouvir a faixa inteira sem vídeo, envie um áudio autorizado. O Spotify pode tocar apenas
+                uma prévia. Um link do YouTube sozinho só oferece o clipe.
+              </small>
+              <label className="form-label">
+                Clipe do YouTube (opcional)
+                <input
+                  className="form-control mt-1"
+                  type="url"
+                  maxLength={1200}
+                  placeholder="https://youtu.be/…"
+                  value={track.videoUrl || ''}
+                  onChange={(e) => setTrack({ ...track, videoUrl: e.target.value })}
                 />
               </label>
               <div className="d-flex gap-2 flex-wrap">

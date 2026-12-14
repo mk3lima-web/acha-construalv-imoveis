@@ -18,6 +18,12 @@ function validTrack(entry: Track) {
     entry.url.length <= 1200 &&
     (entry.artist === undefined || (typeof entry.artist === 'string' && entry.artist.length <= 80)) &&
     (entry.cover === undefined || (typeof entry.cover === 'string' && validCover(entry.cover.trim()))) &&
+    (entry.videoUrl === undefined ||
+      entry.videoUrl === '' ||
+      (typeof entry.videoUrl === 'string' &&
+        entry.videoUrl.length <= 1200 &&
+        trackSource(entry.videoUrl)?.kind === 'YouTube' &&
+        trackSource(entry.url)?.kind !== 'YouTube')) &&
     !!trackSource(entry.url)
   );
 }
@@ -53,7 +59,8 @@ export async function panelTools(request: Request, access: Access) {
     let body: any;
     if (write) {
       const raw = await request.text();
-      if (raw.length > (action === 'visit' ? 180 : 85000)) return json({ error: 'Envio muito grande.' }, 413);
+      if (raw.length > (action === 'visit' ? 180 : 125000))
+        return json({ error: 'Envio muito grande.' }, 413);
       try {
         body = JSON.parse(raw);
       } catch {
@@ -85,10 +92,11 @@ export async function panelTools(request: Request, access: Access) {
         brand,
         enabled: body.enabled,
         version: body.version,
-        tracks: body.tracks.map(({ title, url, artist, cover }: Track) => ({
+        tracks: body.tracks.map(({ title, url, artist, cover, videoUrl }: Track) => ({
           title: title.trim(),
           url: url.trim(),
           ...(artist?.trim() ? { artist: artist.trim() } : {}),
+          ...(videoUrl?.trim() ? { videoUrl: videoUrl.trim() } : {}),
           ...(cover?.trim() ? { cover: cover.trim() } : {}),
         })),
       });
