@@ -10,7 +10,15 @@ Aplicação React/TypeScript com duas identidades sobre catálogo compartilhado,
 - `/favoritos` e `/construalv/favoritos`: seleção salva no navegador.
 - `/admin`: imóveis, preços, publicação, contatos recebidos e configurações de WhatsApp/playlist por marca.
 
+## Histórico do projeto
+
+As duas marcas compartilham o código, as mídias e o painel na branch `main`. A tag `publicacao-2026-11-20` identifica os 105 arquivos recuperados da publicação original na Vercel. O histórico Git foi iniciado a partir dessa cópia. A tag `v0.1.0` inclui os ajustes para compilar a partir de um clone limpo.
+
+O Git guarda o catálogo inicial, o esquema do banco e as migrações. Os dados atuais, contatos, sessões, credenciais e configurações privadas de hospedagem permanecem nos serviços de origem. Consulte `.env.example` para os nomes das variáveis.
+
 ## Desenvolvimento local
+
+Use Node.js 24. Com o nvm, execute `nvm use` na raiz do projeto.
 
 ```sh
 npm ci
@@ -24,7 +32,9 @@ npm test
 npm run build
 ```
 
-O build gera cliente em `dist/client`, Worker em `dist/server/index.js`, metadados e migrações. O pacote de publicação contém `.openai/hosting.json`, `dist/` e `drizzle/`.
+O build gera o cliente em `dist/client`, o Worker em `dist/server/index.js` e as migrações em `dist/drizzle`. Para validar o frontend da Vercel, execute `npm run build:vercel`.
+
+O empacotamento para o Sites é opcional. Para usar `npm run package:sites`, restaure o arquivo privado `.openai/hosting.json` do projeto vinculado antes de executar `npm run build`.
 
 ## Dados e acesso
 
@@ -41,7 +51,7 @@ Configurar no ambiente do servidor, sem gravar no Git:
 - `DESKCOMM_ACHA_URL` e `DESKCOMM_ACHA_SECRET`.
 - `DESKCOMM_CONSTRUALV_URL` e `DESKCOMM_CONSTRUALV_SECRET`.
 
-As URLs são das fontes de captação de leads da instância DeskcommCRM. O backend assina o corpo JSON com HMAC-SHA256 no header `X-Deskcomm-Signature`; preserva o ID da submissão entre tentativas. Só marca como enviado após resposta de sucesso com ID do lead. O CRM ainda precisa de instalação, domínio, fontes e canal WhatsApp; esta aplicação não instala a infraestrutura do CRM.
+As URLs são das fontes de captação de leads da instância DeskcommCRM. O backend assina o corpo JSON com HMAC-SHA256 no header `X-Deskcomm-Signature`; preserva o ID da submissão entre tentativas. Só marca como enviado após resposta de sucesso com ID do lead. Em um novo ambiente, configure as fontes de captação no Deskcomm existente e guarde os segredos no servidor.
 
 ## Vídeos e música
 
@@ -51,11 +61,7 @@ O painel aceita link de playlist do Spotify ou YouTube. Sem uma playlist habilit
 
 ## Verificação
 
-Dez testes de servidor cobrem autorização do proprietário, alteração persistente do preço nas duas marcas, conflito de versão, valores inválidos, captura idempotente sem CRM, assinatura e confirmação de envio, falha recuperável de entrega, configuração de playlists e conversão de moeda. Quatro testes de integração em DOM simulado verificam identidade e rotas das duas marcas, limpeza dos contextos GSAP, filtros e redução de movimento. O build também verifica TypeScript.
-
-Não houve teste visual em navegador nesta sessão: a ferramenta `cua_repl.js` exigida pelo preview gerenciado não estava disponível. Não foram iniciados servidores de preview alternativos nem instalados navegadores. Reprodução em dispositivos reais, posição de rolagem e embeds com a playlist definitiva ainda exigem revisão.
-
-Referências e briefing estão no diretório pai. O acervo de conversa e documentos internos permanece fora deste checkout.
+Execute `npm test` para verificar a persistência, o acesso ao painel, a integração com o CRM em ambiente de teste e as duas interfaces. Os comandos de build também verificam o TypeScript. Consulte [DEPLOYMENT.md](DEPLOYMENT.md) para a validação após a publicação.
 
 ## Atualização visual e referência principal
 
