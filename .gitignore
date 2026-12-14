@@ -1,0 +1,29 @@
+# Dependências, compilações e arquivos de ferramentas
+node_modules/
+dist/
+outputs/
+.vercel/
+.wrangler/
+.openai/
+*.log
+*.tsbuildinfo
+.DS_Store
+coverage/
+test-results/
+playwright-report/
+*.zip
+*.bundle
+
+# Credenciais e configurações locais
+.env
+.env.*
+!.env.example
+.dev.vars*
+*.pem
+*.key
+
+# Bancos de desenvolvimento, contatos e sessões
+.data/
+*.db
+*.db-*
+*.sqlite*
