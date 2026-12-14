@@ -1,0 +1,130 @@
+import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import assert from 'node:assert/strict';
+import { siteGateway } from '../server/site-gateway.ts';
+import { initialProperties } from '../server/catalog.ts';
+const db = new PGlite({ extensions: { pgcrypto } });
+const hash = (s) => createHash('sha256').update(s).digest('hex');
+const origin = 'https://test.local',
+  owner = 'owner@example.com',
+  token = 'e'.repeat(64);
+try {
+  await db.exec(`create schema extensions;create extension pgcrypto with schema extensions;
+create schema imoveis_web;create role anon;create role authenticated;
+create table public.webhook_sources(id uuid,organization_id uuid,kind text,path_token text,is_active boolean,secret_encrypted bytea);
+create function public.fn_decrypt_oauth(b bytea) returns text language sql as $$select 'test-signer'::text$$;
+insert into public.webhook_sources values ('7abf83eb-fbc1-4fe5-9e93-516670bd4439','bccce3d7-9537-48a6-bb6c-60cafd9dcf35','lead_capture','test-path',true,'testdata');`);
+  await db.exec(readFileSync('ops/site.sql', 'utf8').replace('__SITE_SHA256__', hash('test')));
+  const query = async (sql, args) => (await db.query(sql, args)).rows[0];
+  await query("insert into imoveis_web.conta(email,codigo,validade) values ($1,$2,now()+interval '1 hour')", [
+    owner,
+    hash(token),
+  ]);
+  for (const brand of ['acha', 'construalv'])
+    await query('insert into imoveis_web.config values ($1,$2)', [brand, JSON.stringify({ brand })]);
+  const rpc = async (action, data) => {
+    try {
+      const response = (
+        await query('select public.imoveis_site($1::text,$2::jsonb) as result', [
+          action,
+          JSON.stringify(data),
+        ])
+      ).result;
+      if (response?.denied) throw new Error('denied');
+      return response;
+    } catch (e) {
+      throw e;
+    }
+  };
+  await assert.rejects(rpc('catalog', { brand: 'acha' }));
+  await db.exec(`set request.headers='{"x-site-key":"test"}'`);
+  let cookie = '',
+    delivered = 0;
+  const call = async (route, data, status = 200, method = data ? 'POST' : 'GET') => {
+    const r = await siteGateway(
+      new Request(origin + '/api/gateway?route=' + route, {
+        method,
+        headers: { origin, cookie, 'content-type': 'application/json' },
+        body: data ? JSON.stringify(data) : undefined,
+      }),
+      rpc,
+      async (url, opt) => {
+        assert.equal(url, 'https://deskcomm-imoveis.vercel.app/api/v1/webhooks/in/test-path');
+        assert.equal(opt.headers['x-deskcomm-signature'].length, 64);
+        assert.match(JSON.parse(opt.body).mensagem, /^\[Locação \| Araraquara\/SP\]/);
+        delivered++;
+        if (delivered === 1) return Response.json({}, { status: 503 });
+        return Response.json({ data: { lead_id: 'test' } });
+      },
+    );
+    const body = await r.json();
+    assert.equal(r.status, status, route + ': ' + JSON.stringify(body).slice(0, 100));
+    if (r.headers.get('set-cookie')) cookie = r.headers.get('set-cookie').split(';')[0];
+    return body;
+  };
+  await call('admin/properties', null, 401);
+  await call(
+    'auth/reset-password',
+    { token, email: 'other@example.com', newPassword: 'TestPassword-123' },
+    400,
+  );
+  const first = { token, email: owner, newPassword: 'TestPassword-123' };
+  await call('auth/reset-password', first);
+  const c1 = cookie;
+  await call('auth/reset-password', first, 400);
+  assert.equal((await call('admin/session')).authorized, true);
+  const p = initialProperties[0];
+  const created = await call('admin/properties', { ...p, priceVisibility: 'show', priceCents: 10000 }, 201);
+  assert.equal((await call('catalog&brand=construalv')).properties[0].priceCents, null);
+  assert.equal((await call('catalog&brand=acha')).properties[0].priceCents, 10000);
+  await call('admin/properties', { ...p }, 409);
+  const lead = {
+    brand: 'construalv',
+    propertyId: p.id,
+    name: 'Teste',
+    phone: '+5511000000000',
+    externalId: 'example-test-not-real',
+    interest: 'visita',
+    privacyConsent: true,
+  };
+  await call('leads', lead, 201);
+  assert.equal(delivered, 1);
+  await call('leads', lead);
+  assert.equal(delivered, 1);
+  assert.equal((await call('admin/leads'))[0].status, 'error');
+  await call('admin/leads/' + lead.externalId + '/send', {});
+  assert.equal(delivered, 2);
+  assert.equal((await call('admin/leads'))[0].status, 'sent');
+  const edit = { ...created, status: 'archived' };
+  await call('admin/properties/' + p.id, edit, 200, 'PUT');
+  await call('admin/properties/' + p.id, edit, 409, 'PUT');
+  assert.equal((await call('catalog&brand=acha')).properties.length, 0);
+  assert.equal((await call('admin/properties')).length, 1);
+  const cfg = {
+    brand: 'acha',
+    whatsapp: '',
+    musicEnabled: false,
+    musicProvider: 'spotify',
+    playlistUrl: '',
+    musicTitle: 'Teste',
+  };
+  await call('admin/settings/acha', cfg, 200, 'PUT');
+  assert.equal((await call('admin/settings')).brands[0].musicTitle, 'Teste');
+  await call('auth/change-password', {
+    currentPassword: first.newPassword,
+    newPassword: 'other-password-test',
+  });
+  cookie = c1;
+  assert.equal((await call('admin/session')).authorized, false);
+  await call('auth/sign-in/email', { email: owner, password: first.newPassword }, 401);
+  await call('auth/sign-in/email', { email: owner, password: 'other-password-test' });
+  await call('auth/sign-out', {});
+  assert.equal((await call('admin/session')).authorized, false);
+  console.log(
+    'PASS database authorization, one-time activation, password rotation, sessions, brand visibility, prices, listings, conflicts, settings, routing, idempotency, signed webhook + retry.',
+  );
+} finally {
+  await db.close();
+}

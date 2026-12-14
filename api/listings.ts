@@ -1,14 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { forwardPublicRequest } from '../server/public-bridge.js';
+import { siteCatalog } from '../server/site-db.js';
 import { escapeHtml, metadata, origin, seoHead } from '../src/seo.js';
 import type { Brand, Property } from '../src/types.js';
 
 async function catalog(brand: Brand) {
-  const result = await forwardPublicRequest(new Request(origin + '/api/gateway?route=catalog&brand=' + brand),
-    { origin: process.env.SITE_BACKEND_ORIGIN, token: process.env.SITE_BACKEND_TOKEN });
-  if (!result.ok) throw new Error('Catalog unavailable');
-  const data = await result.json();
+  const data = await siteCatalog(brand);
   return (data.properties as Property[]).filter(p => p.status === 'published' && p.brands.includes(brand) && /^[a-z0-9-]+$/.test(p.id));
 }
 

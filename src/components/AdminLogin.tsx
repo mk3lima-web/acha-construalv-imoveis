@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Eye, EyeOff, KeyRound, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { api } from '../api';
+import { GooglePanel, type GoogleSettings } from './GooglePanel';
 
 export function AdminLogin({
   onSuccess,
@@ -9,47 +10,66 @@ export function AdminLogin({
   onSuccess: () => void;
   connectionError: string;
 }) {
-  const [invite] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('convite') || '');
+  const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('recuperar') || '');
   const [email, setEmail] = useState(''),
     [password, setPassword] = useState(''),
-    [name, setName] = useState('');
+    [repeat, setRepeat] = useState('');
   const [show, setShow] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [help, setHelp] = useState(false);
+  const [options, setOptions] = useState<{ mail: boolean; google: GoogleSettings | null }>(),
+    [sent, setSent] = useState(false);
+  const reset = !!token;
+  const googleRecovery = help && !options?.mail && !!options?.google;
   useEffect(() => {
     if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
-  }, []);
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+    if (reset) return;
+    const controller = new AbortController();
+    // Delay until after StrictMode's setup/cleanup cycle so nonce cookies do not race.
+    const timer = window.setTimeout(() => {
+      api<{ mail: boolean; google: GoogleSettings | null }>('/api/auth/options', {
+        signal: controller.signal,
+      })
+        .then((result) => {
+          if (!controller.signal.aborted) setOptions(result);
+        })
+        .catch(() => {});
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [reset]);
+  async function send(route: string, values: object) {
+    if (busy) return;
     setBusy(true);
     setError('');
     try {
-      await api(`/api/auth/${invite ? 'sign-up' : 'sign-in'}/email`, {
-        method: 'POST',
-        headers: invite ? { 'x-owner-invite': invite } : {},
-        body: JSON.stringify({
-          email: email.trim(),
-          password,
-          ...(invite ? { name: name.trim() } : {}),
-          rememberMe: false,
-        }),
-      });
+      await api('/api/auth/' + route, { method: 'POST', body: JSON.stringify(values) });
+      if (route === 'request-password-reset') {
+        setSent(true);
+        return;
+      }
       setPassword('');
+      setRepeat('');
       window.history.replaceState(null, '', '/admin');
       onSuccess();
     } catch (err) {
-      const message = (err as Error).message;
-      setError(
-        /invalid|credentials|password|email.*found/i.test(message)
-          ? 'Confira seu e-mail e sua senha e tente novamente.'
-          : /rate|too many/i.test(message)
-            ? 'Muitas tentativas. Aguarde um minuto antes de tentar novamente.'
-            : message,
-      );
+      setError((err as Error).message);
     } finally {
       setBusy(false);
     }
+  }
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (reset && password !== repeat) {
+      setError('As senhas devem ser iguais.');
+      return;
+    }
+    if (reset) return send('reset-password', { email, token, newPassword: password });
+    if (help) return send('request-password-reset', { email });
+    return send('sign-in/email', { email, password });
   }
   // Tabler sign-in-cover, adapted for both real estate sites.
   return (
@@ -67,90 +87,152 @@ export function AdminLogin({
           <p className="eyebrow">
             <ShieldCheck size={16} /> Área do proprietário
           </p>
-          <h1>{invite ? 'Ative sua conta' : 'Entrar no painel'}</h1>
+          <h1>{reset ? 'Defina sua senha' : help ? 'Recuperar acesso' : 'Entrar no painel'}</h1>
           <p className="text-secondary mb-4">
-            {invite
-              ? 'Defina a senha para gerenciar os dois sites.'
-              : 'Acompanhe os anúncios, as visitas e os contatos das duas marcas.'}
+            {reset
+              ? 'Use o e-mail do proprietário e uma senha exclusiva para o painel dos dois sites. A senha do Deskcomm permanece igual.'
+              : help
+                ? options?.mail
+                  ? 'Informe o e-mail do proprietário para receber um link válido por 15 minutos.'
+                  : googleRecovery
+                    ? 'Escolha uma nova senha e confirme sua identidade com a conta Google do proprietário. As outras sessões serão encerradas.'
+                    : 'Use o link de ativação recebido do administrador. Se ele expirou, solicite um novo link ao responsável pelos sites.'
+                : 'Acompanhe os anúncios, as visitas e os contatos das duas marcas.'}
           </p>
-          <form onSubmit={submit} className="panel-credentials">
-            {invite && (
+          {sent ? (
+            <p role="status">
+              Se o e-mail estiver cadastrado, você receberá um link. Confira também a pasta de spam.
+            </p>
+          ) : (
+            (!help || options?.mail) && (
+              <form onSubmit={submit} className="panel-credentials">
+                <label>
+                  E-mail
+                  <input
+                    type="email"
+                    autoComplete="username"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="seu@email.com"
+                  />
+                </label>
+                {!help && (
+                  <label>
+                    {reset ? 'Nova senha' : 'Senha'}
+                    <div className="panel-password">
+                      <input
+                        type={show ? 'text' : 'password'}
+                        autoComplete={reset ? 'new-password' : 'current-password'}
+                        required
+                        minLength={reset ? 12 : undefined}
+                        maxLength={128}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder={reset ? 'Pelo menos 12 caracteres' : 'Digite sua senha'}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShow(!show)}
+                        aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}
+                        aria-pressed={show}
+                      >
+                        {show ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
+                    </div>
+                  </label>
+                )}
+                {reset && (
+                  <label>
+                    Repita a nova senha
+                    <input
+                      type="password"
+                      required
+                      autoComplete="new-password"
+                      value={repeat}
+                      minLength={12}
+                      maxLength={128}
+                      onChange={(e) => setRepeat(e.target.value)}
+                    />
+                  </label>
+                )}
+                <button className="btn btn-primary panel-login-submit" disabled={busy}>
+                  {busy ? <LoaderCircle className="spin" size={18} /> : <KeyRound size={18} />}
+                  {busy
+                    ? 'Aguarde…'
+                    : reset
+                      ? 'Salvar senha e entrar'
+                      : help
+                        ? 'Enviar link'
+                        : 'Entrar no painel'}
+                  <ArrowUpRight size={18} />
+                </button>
+              </form>
+            )
+          )}
+          {(error || connectionError) && (
+            <p className="panel-login-error mt-3" role="alert">
+              {error || connectionError}
+            </p>
+          )}
+          {googleRecovery && (
+            <div className="panel-credentials">
               <label>
-                Seu nome
+                Nova senha
                 <input
-                  autoComplete="name"
-                  required
-                  maxLength={120}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Como podemos chamar você?"
-                />
-              </label>
-            )}
-            <label>
-              E-mail
-              <input
-                type="email"
-                autoComplete="username"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="seu@email.com"
-              />
-            </label>
-            <label>
-              Senha
-              <div className="panel-password">
-                <input
-                  type={show ? 'text' : 'password'}
-                  autoComplete={invite ? 'new-password' : 'current-password'}
-                  required
-                  minLength={invite ? 12 : undefined}
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={12}
                   maxLength={128}
                   value={password}
+                  placeholder="Pelo menos 12 caracteres"
                   onChange={(e) => setPassword(e.target.value)}
-                  aria-describedby={invite ? 'password-help' : undefined}
-                  placeholder={invite ? 'Crie uma senha segura' : 'Digite sua senha'}
                 />
-                <button
-                  type="button"
-                  onClick={() => setShow(!show)}
-                  aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}
-                  aria-pressed={show}
-                >
-                  {show ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-            </label>
-            {invite && (
-              <small id="password-help">
-                Use pelo menos 12 caracteres. Este convite ativa somente a conta autorizada.
-              </small>
-            )}
-            {(error || connectionError) && (
-              <p className="panel-login-error" role="alert">
-                {error || connectionError}
-              </p>
-            )}
-            <button className="btn btn-primary panel-login-submit" disabled={busy}>
-              {busy ? <LoaderCircle className="spin" size={18} /> : <KeyRound size={18} />}
-              {busy ? 'Conferindo acesso…' : invite ? 'Criar meu acesso' : 'Entrar no painel'}
-              <ArrowUpRight size={18} />
+              </label>
+              <label>
+                Repita a nova senha
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={12}
+                  maxLength={128}
+                  value={repeat}
+                  onChange={(e) => setRepeat(e.target.value)}
+                />
+              </label>
+              {repeat && repeat !== password && <small>As senhas devem ser iguais.</small>}
+              {password.length >= 12 && repeat === password && options?.google && (
+                <GooglePanel
+                  key="recover"
+                  settings={options.google}
+                  verify={(credential) => send('google', { credential, newPassword: password })}
+                />
+              )}
+            </div>
+          )}
+          {!reset && !help && options?.google && (
+            <GooglePanel settings={options.google} verify={(credential) => send('google', { credential })} />
+          )}
+          {reset ? (
+            <a href="/admin" className="panel-access-help d-inline-block">
+              Voltar ao login
+            </a>
+          ) : (
+            <button
+              type="button"
+              className="panel-access-help"
+              onClick={() => {
+                setPassword('');
+                setError('');
+                setSent(false);
+                setRepeat('');
+                setShow(false);
+                setHelp(!help);
+              }}
+              aria-expanded={help}
+            >
+              {help ? 'Voltar ao login' : 'Esqueci minha senha'}
             </button>
-          </form>
-          <button
-            type="button"
-            className="panel-access-help"
-            onClick={() => setHelp(!help)}
-            aria-expanded={help}
-          >
-            Precisa de ajuda para entrar?
-          </button>
-          {help && (
-            <p className="panel-help-text">
-              No primeiro acesso, use o convite de ativação fornecido pelo responsável pelos sites. Se perdeu
-              sua senha, solicite a recuperação do acesso ao responsável pela administração.
-            </p>
           )}
         </div>
         <a href="/" className="panel-back">

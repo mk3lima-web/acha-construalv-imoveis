@@ -98,6 +98,10 @@ export default function Admin() {
     }
   }
   function loadSession() {
+    if (new URLSearchParams(window.location.hash.slice(1)).has('recuperar')) {
+      setSession({ authenticated: false, authorized: false, canClaim: false, name: '', email: '' });
+      return;
+    }
     setSessionError('');
     api<Session>('/api/admin/session')
       .then(setSession)
@@ -168,6 +172,12 @@ export default function Admin() {
     setSite('');
     window.scrollTo(0, 0);
   }
+  if (!session && !sessionError)
+    return (
+      <div role="status" className="p-4">
+        Verificando acesso…
+      </div>
+    );
   if (!session?.authorized) return <AdminLogin onSuccess={loadSession} connectionError={sessionError} />;
   const visible = properties.filter(
     (p) =>

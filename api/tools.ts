@@ -1,19 +1,12 @@
 import { handleUpload } from '@vercel/blob/client';
 import { panelTools } from '../server/panel-tools.js';
-import { forwardPublicRequest } from '../server/public-bridge.js';
+import { sessionInfo } from '../server/site-db.js';
 
 export default {
   fetch(request: Request) {
     return panelTools(request, {
       async authorized() {
-        const session = new Request(new URL('/api/gateway?route=admin/session', request.url), {
-          headers: request.headers,
-        });
-        const result = await forwardPublicRequest(session, {
-          origin: process.env.SITE_BACKEND_ORIGIN,
-          token: process.env.SITE_BACKEND_TOKEN,
-        });
-        return result.ok && (await result.json()).authorized === true;
+        return (await sessionInfo(request)).authorized === true;
       },
       async data(acao, dados) {
         const { PANEL_DATA_KEY: key, PANEL_DATA_PUBLIC: apikey, PANEL_DATA_URL: base } = process.env;

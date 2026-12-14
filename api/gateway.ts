@@ -1,7 +1,6 @@
-import { forwardPublicRequest } from '../server/public-bridge.js';
-
+import { siteGateway } from '../server/site-gateway.js';
 export default {
   fetch(request: Request) {
-    return forwardPublicRequest(request, { origin: process.env.SITE_BACKEND_ORIGIN, token: process.env.SITE_BACKEND_TOKEN });
+    return siteGateway(request);
   },
 };

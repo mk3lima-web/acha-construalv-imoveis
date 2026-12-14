@@ -63,6 +63,7 @@ win.matchMedia = (query: string): MediaQueryList => {
 const requestedBrands: string[] = [];
 globalThis.fetch = async input => {
   const url = new URL(String(input), win.location.origin);
+  if (url.pathname === '/api/auth/options') return Response.json({google:null,mail:false});
   if (url.pathname === '/api/painel/visit') return new Response(null, {status:204});
   if (url.pathname === '/api/painel/music') return Response.json({enabled:false,tracks:[],version:0});
   assert.equal(url.pathname, '/api/catalog');
@@ -532,10 +533,10 @@ test('Inline contact preserves attribution and retry identity, and confirms only
   }
 });
 
-test('Public owner entry presents email/password and consumes invitations without a ChatGPT redirect', async () => {
+test('Public owner entry presents email/password and consumes activation fragments without a ChatGPT redirect', async () => {
   const { AdminLogin } = await import('./components/AdminLogin');
   for (const invited of [false, true]) {
-    win.history.replaceState({}, '', invited ? '/admin/ativar#convite=test-invite-only' : '/admin');
+    win.history.replaceState({}, '', invited ? '/admin/recuperar#recuperar=test-invite-only' : '/admin');
     const container = win.document.createElement('div'); win.document.body.appendChild(container);
     const root = createRoot(container);
     await act(async () => { root.render(<AdminLogin onSuccess={() => {}} connectionError="" />); });
@@ -544,7 +545,7 @@ test('Public owner entry presents email/password and consumes invitations withou
     assert.equal(container.querySelector('a[href*="chatgpt"]'), null);
     assert.equal(win.location.hash, '');
     assert.equal(container.textContent?.includes('test-invite-only'), false);
-    assert.ok(container.textContent?.includes(invited ? 'Criar meu acesso' : 'Entrar no painel'));
+    assert.ok(container.textContent?.includes(invited ? 'Salvar senha e entrar' : 'Entrar no painel'));
     await act(async () => root.unmount()); container.remove();
   }
 });

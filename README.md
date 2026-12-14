@@ -1,6 +1,6 @@
 # Acha Seu Imóvel e Construalv
 
-Aplicação React/TypeScript com duas identidades sobre catálogo compartilhado, backend compatível com Cloudflare Workers/D1 e execução local com SQLite.
+Aplicação React/TypeScript com duas identidades sobre catálogo compartilhado, produção na Vercel com PostgreSQL do Supabase e simulador local em SQLite.
 
 ## Rotas
 
@@ -40,13 +40,13 @@ O empacotamento para o Sites é opcional. Para usar `npm run package:sites`, res
 
 Os três imóveis iniciais são semeados separadamente das migrações. Os preços atuais começam vazios, com apresentação “Sob consulta”; os documentos comerciais históricos não estão no bundle nem na base inicial. O proprietário salva o valor em centavos no servidor, com versão para detectar conflito entre sessões.
 
-O painel público na Vercel usa Better Auth com e-mail e senha. A criação da conta exige convite e correspondência com `PANEL_OWNER_EMAIL`; o proprietário escolhe sua senha na ativação. Sessões HttpOnly/Secure, senhas derivadas pela biblioteca e limites de tentativas persistem no D1 existente. O login independe de ChatGPT. A identidade antiga do Sites permanece apenas no backend privado e nunca é simulada pela ponte Vercel. Veja [DEPLOYMENT.md](DEPLOYMENT.md).
+O painel na Vercel usa cadastro próprio no esquema privado imoveis_web do Supabase. A conta, a senha e a sessão são independentes do Deskcomm. Veja [DEPLOYMENT.md](DEPLOYMENT.md).
 
 Os formulários persistem interesses antes de tentar a integração. Sem CRM configurado, o painel mostra a solicitação como pendente. O proprietário pode reenviá-la quando a integração estiver pronta. O recebimento local não é apresentado como envio confirmado ao CRM ou como visita agendada.
 
 ## DeskcommCRM
 
-Configurar no ambiente do servidor, sem gravar no Git:
+Em produção, as fontes no Supabase assinam os envios para o Deskcomm. Apenas no Worker legado, configurar no ambiente do servidor:
 
 - `DESKCOMM_ACHA_URL` e `DESKCOMM_ACHA_SECRET`.
 - `DESKCOMM_CONSTRUALV_URL` e `DESKCOMM_CONSTRUALV_SECRET`.

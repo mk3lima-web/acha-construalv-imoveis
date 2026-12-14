@@ -1,6 +1,6 @@
 # Administração de Acha e Construalv
 
-O caminho `/admin` usa o catálogo e a sessão de proprietário já existentes. A interface adapta os modelos de [Tabler v1.8.2](https://github.com/tabler/tabler/tree/b040224aced2f74246ad65f7e0217a9fa22c7a9e) para React. Os modelos de origem são dashboard-crm, layout-vertical, sign-in-cover, CrmStats e Sidebar. A folha de estilos do pacote @tabler/core é carregada apenas no painel. [Licença MIT](public/assets/licenses/tabler-MIT.txt).
+O caminho `/admin` usa o catálogo e a sessão de proprietário no Supabase. A interface adapta os modelos de [Tabler v1.8.2](https://github.com/tabler/tabler/tree/b040224aced2f74246ad65f7e0217a9fa22c7a9e) para React. Os modelos de origem são dashboard-crm, layout-vertical, sign-in-cover, CrmStats e Sidebar. A folha de estilos do pacote @tabler/core é carregada apenas no painel. [Licença MIT](public/assets/licenses/tabler-MIT.txt).
 
 ## Uso
 
@@ -12,8 +12,8 @@ O caminho `/admin` usa o catálogo e a sessão de proprietário já existentes. 
 
 ## Serviços e validação
 
-O gateway mantém a sessão e os imóveis no backend D1. A função api/tools.ts verifica a mesma sessão para métricas, edição de faixas e autorização de upload. O Vercel Blob usa BLOB_READ_WRITE_TOKEN apenas no servidor. Limites por arquivo de 10 MB para fotos, 25 MB para áudio e 150 MB para vídeos.
+O gateway mantém a sessão e os imóveis no PostgreSQL do Supabase. A função api/tools.ts verifica a mesma sessão para métricas, edição de faixas e autorização de upload. O Vercel Blob usa BLOB_READ_WRITE_TOKEN apenas no servidor. Limites por arquivo de 10 MB para fotos, 25 MB para áudio e 150 MB para vídeos.
 
-O Supabase guarda somente os contadores agrupados por dia, marca e página e as seleções musicais no esquema imoveis_web. A instalação existente já tem a migração. Em ambiente novo, configure PANEL_DATA_URL e PANEL_DATA_PUBLIC com a URL e a chave publicável do projeto. Gere uma chave aleatória de pelo menos 32 bytes para PANEL_DATA_KEY. Substitua o marcador em ops/painel.sql pelo SHA-256 hexadecimal da chave e aplique uma vez. Guarde as variáveis no servidor e separe os recursos da prévia caso queira testar gravações sem afetar a produção.
+O Supabase também guarda os contadores agrupados por dia, marca e página e as seleções musicais no esquema imoveis_web. A instalação existente já tem a migração. Em ambiente novo, configure PANEL_DATA_URL e PANEL_DATA_PUBLIC com a URL e a chave publicável do projeto. Gere uma chave aleatória de pelo menos 32 bytes para PANEL_DATA_KEY. Substitua o marcador em ops/painel.sql pelo SHA-256 hexadecimal da chave e aplique uma vez. Guarde as variáveis no servidor e separe os recursos da prévia caso queira testar gravações sem afetar a produção.
 
-Use npm ci, npm test e npm run build:vercel. O servidor npm run dev usa SQLite em loopback e aceita links de mídia. O envio direto de arquivos exige a função da Vercel e o Blob.
+Consulte [DEPLOYMENT.md](DEPLOYMENT.md) para as variáveis da conta, do catálogo e do envio ao Deskcomm. Use npm ci, npm test, npm run test:site e npm run build:vercel. O servidor npm run dev usa SQLite em loopback e aceita links de mídia. O envio direto de arquivos exige a função da Vercel e o Blob.

@@ -9,7 +9,8 @@
     "test": "tsx --test server/app.test.ts server/public-bridge.test.ts server/panel-auth.test.ts server/panel-tools.test.ts src/App.test.tsx",
     "db:generate": "drizzle-kit generate",
     "build:vercel": "tsc --noEmit && vite build",
-    "package:sites": "node scripts/package-site.mjs"
+    "package:sites": "node scripts/package-site.mjs",
+    "test:site": "node --import tsx scripts/test-site.mjs"
   },
   "dependencies": {
     "@gsap/react": "2.1.2",
@@ -21,14 +22,18 @@
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.2",
     "gsap": "3.15.1",
+    "jose": "6.2.17",
     "lucide-react": "^0.468.0",
+    "nodemailer": "10.6.7",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "swiper": "11.2.10"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@types/jsdom": "27.0.0",
     "@types/node": "^24.0.0",
+    "@types/nodemailer": "8.0.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.0.0",

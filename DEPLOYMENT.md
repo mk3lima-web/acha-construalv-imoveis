@@ -10,28 +10,20 @@ A mesma aplicação atende Acha Seu Imóvel em `/` e Construalv em `/construalv`
 
 ## Catálogo e painel
 
-O banco D1 e o painel autenticado permanecem no backend atual. A Vercel executa `api/gateway.ts`, que encaminha o catálogo, os formulários, o login e as operações administrativas permitidas para o backend existente. Isso conserva preços, anúncios, contatos e configurações já gravados, sem criar um SQLite temporário em Functions nem reinicializar o banco.
+O servidor de produção usa Supabase PostgreSQL no esquema privado `imoveis_web`. As rotas em `api/gateway.ts`, `api/tools.ts` e `api/listings.ts` não dependem do ChatGPT Sites. O código D1 em server/app.ts e server/public-bridge.ts fica disponível para manutenção da versão anterior. O comando npm run dev ainda utiliza o simulador local SQLite. Use npm run test:site para testar o novo fluxo num PostgreSQL isolado com envio simulado ao CRM.
 
-`/admin` serve a interface pública de login na própria Vercel. O proprietário usa e-mail e senha com Better Auth; cada API administrativa valida a sessão no D1. A ponte encaminha somente o cookie `portfolio.session_token` da aplicação e nunca encaminha identidade ChatGPT, cookies externos ou Authorization do visitante. Respostas de autenticação preservam apenas o cookie de sessão HttpOnly/Secure/SameSite=Lax. Escritas exigem Origin da mesma origem na Vercel; o backend também valida a origem apropriada.
+### Configuração de produção
 
-No backend, configurar `PANEL_AUTH_SECRET`, `PANEL_OWNER_EMAIL`, `PANEL_ORIGIN` (origem pública Vercel) e `PANEL_INVITE_TOKEN`. O primeiro acesso é por `/admin/ativar#convite=<token>`; o fragmento é removido do endereço após carregar e o token só é enviado no header de ativação. A conta só pode ser criada uma vez e para o e-mail autorizado. A senha deve ter pelo menos 12 caracteres; o proprietário pode trocá-la no painel, encerrando outras sessões. A sessão dura oito horas. Recuperação automática por e-mail não está configurada: o fluxo orienta procurar o responsável pelo acesso, sem fingir envio de mensagem.
+- `PANEL_DATA_URL` e `PANEL_DATA_PUBLIC` identificam o projeto Supabase. `PANEL_DATA_KEY` protege as funções de música e visitas. `SITE_DB_KEY` é uma chave distinta de 32 bytes aleatórios para o servidor da Vercel. Só o resumo SHA-256 serve para substituir o marcador de ops/site.sql. As funções exigem a chave no cabeçalho e as tabelas usam RLS sem acesso direto dos navegadores. As migrações já foram aplicadas no ambiente de produção.
+- A carga inicial preservou o catálogo público e as configurações das marcas. ops/import-captures.sql recupera somente as captações confirmadas das duas fontes. Não importa senhas antigas, anúncios privados ou envios pendentes do D1. Preserve o histórico anterior para conciliação.
+- A integração usa os canais assinados do Deskcomm configurados na função imoveis_web.canal. O Postgres assina apenas os envios armazenados. O servidor envia o JSON exato por HTTPS ao Deskcomm e registra a confirmação. A chave de cada canal permanece no banco. Para outro ambiente, ajuste IDs da organização e das fontes e o domínio autorizado.
+- O painel tem uma única conta. A ativação usa link privado de uso único, com código aleatório de 32 bytes no fragmento da URL e somente o resumo SHA-256 na tabela conta. O servidor deriva a senha com scrypt, limita tentativas e usa sessões HttpOnly de oito horas. A troca invalida as demais sessões. Nenhum usuário do Supabase Auth recebe acesso automático ao painel.
+- `SITE_GOOGLE_CLIENT_ID` permite validar a conta Google do proprietário. Cadastre o domínio de produção nas origens JavaScript do cliente OAuth. O servidor valida a assinatura, emissor, público, nonce e e-mail verificado. Para a recuperação por e-mail, configure SITE_SMTP_HOST, SITE_SMTP_PORT, SITE_SMTP_USER e SITE_SMTP_PASSWORD em produção. Os links por e-mail expiram em 15 minutos.
+- O catálogo de prévia lê apenas a API pública de produção quando SITE_DB_KEY está ausente. Nunca copie segredos de produção para testes.
 
-As tabelas `auth_*` são acrescentadas por migração. Nenhuma tabela de catálogo, contato ou configuração é descartada. O Worker usa `nodejs_compat`, necessário à biblioteca. O D1 continua no backend existente; hospedar o painel na Vercel não implica migrar o banco para outro serviço.
+### Validação
 
-Configurar em Production e Preview na Vercel:
-
-- `SITE_BACKEND_ORIGIN`: origem HTTPS do backend Sites existente.
-- `SITE_BACKEND_TOKEN`: credencial de acesso ao backend, armazenada como Secret/sensitive. Nunca usar prefixo `VITE_`, gravar no Git, incluir no HTML ou mostrar em logs.
-
-O backend continua sendo necessário à operação dos sites. A hospedagem Vercel não representa migração do banco, da instalação do DeskcommCRM.
-
-## Validação
-
-`npm test` inclui testes de persistência/autorização do servidor, integração React/GSAP das duas marcas e transporte da ponte Vercel. Os testes da ponte verificam os dois catálogos, recusa de identidade enviada pelo cliente, transporte restrito do cookie da aplicação e login público, bloqueio de visitantes e fluxo autenticado do painel, validação de origem/tamanho e falhas fechadas.
-
-Depois de publicar, conferir as duas páginas, detalhes diretos, ativos, catálogo, envio de um interesse controlado e o login público, bloqueio de visitantes e fluxo autenticado do painel. As confirmações HTTP não substituem QA visual em navegador.
-
-A integração automática GitHub → Vercel depende de vincular o repositório na conta Vercel. Publicar o mesmo código por upload direto é possível enquanto essa vinculação não estiver configurada. Nunca alterar o público do repositório ou a proteção do projeto como efeito colateral de uma vinculação.
+Execute npm ci, npm test, npm run test:site e npm run build:vercel. Confira preços, fotos, SEO e autenticação nas duas marcas. Revise envios ao CRM com dados autorizados. O teste local simula o webhook e não envia mensagens.
 
 ## Venda e locação
 
