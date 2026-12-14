@@ -978,3 +978,8 @@ body > .editor-modal {
 .dashboard .nav-item.active .nav-link[aria-current] {
   background: #284cc5;
 }
+.track-rows{max-height:330px;overflow-y:auto;overscroll-behavior:contain}
+.track-rows .song-row{min-width:0}
+.song-admin-art{width:35px;height:35px;object-fit:cover;flex:none;border-radius:8px}
+.track-rows .text-truncate{min-width:0}
+@media(max-width:480px){.track-rows .song-row{gap:3px}.track-rows .mini{width:30px;height:34px}.track-rows .song-admin-art{width:27px;height:27px}}

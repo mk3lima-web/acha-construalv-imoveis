@@ -1,5 +1,5 @@
 import type { Library, Track } from '../src/library.js';
-import { trackSource } from '../src/library.js';
+import { trackSource, validCover } from '../src/library.js';
 import type { Brand } from '../src/types.js';
 
 type Access = {
@@ -16,6 +16,8 @@ function validTrack(entry: Track) {
     entry.title.length <= 100 &&
     typeof entry.url === 'string' &&
     entry.url.length <= 1200 &&
+    (entry.artist === undefined || (typeof entry.artist === 'string' && entry.artist.length <= 80)) &&
+    (entry.cover === undefined || (typeof entry.cover === 'string' && validCover(entry.cover.trim()))) &&
     !!trackSource(entry.url)
   );
 }
@@ -51,7 +53,7 @@ export async function panelTools(request: Request, access: Access) {
     let body: any;
     if (write) {
       const raw = await request.text();
-      if (raw.length > (action === 'visit' ? 180 : 55000)) return json({ error: 'Envio muito grande.' }, 413);
+      if (raw.length > (action === 'visit' ? 180 : 85000)) return json({ error: 'Envio muito grande.' }, 413);
       try {
         body = JSON.parse(raw);
       } catch {
@@ -83,7 +85,12 @@ export async function panelTools(request: Request, access: Access) {
         brand,
         enabled: body.enabled,
         version: body.version,
-        tracks: body.tracks.map(({ title, url }: Track) => ({ title: title.trim(), url: url.trim() })),
+        tracks: body.tracks.map(({ title, url, artist, cover }: Track) => ({
+          title: title.trim(),
+          url: url.trim(),
+          ...(artist?.trim() ? { artist: artist.trim() } : {}),
+          ...(cover?.trim() ? { cover: cover.trim() } : {}),
+        })),
       });
       if (result.conflict)
         return json({ error: 'Esta seleção foi alterada. Recarregue o painel antes de salvar.' }, 409);

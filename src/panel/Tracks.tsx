@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, Music2, Plus, Save, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Music2, Pencil, Plus, Save, X } from 'lucide-react';
 import { api } from '../api';
-import { trackSource, type Library, type Track } from '../library';
+import { validCover, trackSource, type Library, type Track } from '../library';
 import type { Brand } from '../types';
 import { brandNames } from '../panelData';
 import { Upload } from './Upload';
@@ -12,6 +12,13 @@ export function Tracks({ brand }: { brand: Brand }) {
     [error, setError] = useState(''),
     [saved, setSaved] = useState(false);
   const [track, setTrack] = useState<Track>({ title: '', url: '' });
+  const [editing, setEditing] = useState<number | null>(null);
+  const pending = !!(track.url || track.title || track.artist || track.cover || editing !== null);
+  function clear() {
+    setEditing(null);
+    setTrack({ title: '', url: '' });
+    setError('');
+  }
   function fetchLibrary() {
     setError('');
     api<Library>('/api/painel/library?brand=' + brand)
@@ -33,8 +40,13 @@ export function Tracks({ brand }: { brand: Brand }) {
     if (!lib) return;
     if (!trackSource(item.url) || !item.title.trim())
       return setError('Informe o título e um link de áudio, YouTube ou Spotify válido.');
-    update({ tracks: [...lib.tracks, item], enabled: lib.tracks.length ? lib.enabled : true });
-    setTrack({ title: '', url: '' });
+    if (!validCover(item.cover?.trim() || '')) return setError('Use uma imagem com endereço HTTPS.');
+    update({
+      tracks:
+        editing === null ? [...lib.tracks, item] : lib.tracks.map((old, i) => (i === editing ? item : old)),
+      enabled: lib.tracks.length ? lib.enabled : true,
+    });
+    clear();
   }
   async function save() {
     setBusy(true);
@@ -84,45 +96,66 @@ export function Tracks({ brand }: { brand: Brand }) {
             O visitante escolhe a faixa e inicia a reprodução. A playlist das configurações continua
             disponível.
           </p>
-          {lib.tracks.map((t, i) => (
-            <div key={i} className="song-row">
-              <Music2 size={16} />
-              <div className="flex-fill text-truncate">
-                <strong>{t.title}</strong>
-                <small className="d-block text-secondary">{trackSource(t.url)?.kind}</small>
+          <fieldset className="track-rows" disabled={editing !== null}>
+            {lib.tracks.map((t, i) => (
+              <div key={i} className="song-row">
+                {t.cover ? <img src={t.cover} alt="" className="song-admin-art" /> : <Music2 size={16} />}
+                <div className="flex-fill text-truncate">
+                  <strong>{t.title}</strong>
+                  <small className="d-block text-truncate text-secondary">
+                    {[t.artist, trackSource(t.url)?.kind].filter(Boolean).join(' · ')}
+                  </small>
+                </div>
+                <button
+                  className="mini"
+                  aria-label={'Editar ' + t.title}
+                  disabled={pending}
+                  onClick={(e) => {
+                    const area = e.currentTarget.closest('section');
+                    setTrack(t);
+                    setEditing(i);
+                    setSaved(false);
+                    requestAnimationFrame(() =>
+                      area?.querySelector<HTMLInputElement>('.track-add input')?.focus(),
+                    );
+                  }}
+                >
+                  <Pencil />
+                </button>
+                <button
+                  className="mini"
+                  aria-label={'Subir ' + t.title}
+                  disabled={!i}
+                  onClick={() => move(i, i - 1)}
+                >
+                  <ArrowUp />
+                </button>
+                <button
+                  className="mini"
+                  aria-label={'Descer ' + t.title}
+                  disabled={i === lib.tracks.length - 1}
+                  onClick={() => move(i, i + 1)}
+                >
+                  <ArrowDown />
+                </button>
+                <button
+                  className="mini"
+                  aria-label={'Remover ' + t.title}
+                  onClick={() =>
+                    update({
+                      tracks: lib.tracks.filter((_, n) => n !== i),
+                      enabled: lib.enabled && lib.tracks.length > 1,
+                    })
+                  }
+                >
+                  <X />
+                </button>
               </div>
-              <button
-                className="mini"
-                aria-label={'Subir ' + t.title}
-                disabled={!i}
-                onClick={() => move(i, i - 1)}
-              >
-                <ArrowUp />
-              </button>
-              <button
-                className="mini"
-                aria-label={'Descer ' + t.title}
-                disabled={i === lib.tracks.length - 1}
-                onClick={() => move(i, i + 1)}
-              >
-                <ArrowDown />
-              </button>
-              <button
-                className="mini"
-                aria-label={'Remover ' + t.title}
-                onClick={() =>
-                  update({
-                    tracks: lib.tracks.filter((_, n) => n !== i),
-                    enabled: lib.enabled && lib.tracks.length > 1,
-                  })
-                }
-              >
-                <X />
-              </button>
-            </div>
-          ))}
-          {lib.tracks.length < 30 && (
+            ))}
+          </fieldset>
+          {(editing !== null || lib.tracks.length < 30) && (
             <div className="track-add">
+              <strong>{editing === null ? 'Adicionar faixa' : 'Editar faixa ' + (editing + 1)}</strong>
               <label className="form-label">
                 Nome da faixa
                 <input
@@ -134,25 +167,72 @@ export function Tracks({ brand }: { brand: Brand }) {
                 />
               </label>
               <label className="form-label">
+                Artista (opcional)
+                <input
+                  className="form-control mt-1"
+                  value={track.artist || ''}
+                  maxLength={80}
+                  placeholder="Nome do artista"
+                  onChange={(e) => setTrack({ ...track, artist: e.target.value })}
+                />
+              </label>
+              <label className="form-label">
+                Capa (opcional)
+                <input
+                  className="form-control mt-1"
+                  type="url"
+                  value={track.cover || ''}
+                  maxLength={1200}
+                  placeholder="https://…"
+                  onChange={(e) => setTrack({ ...track, cover: e.target.value })}
+                />
+              </label>
+              <div className="d-flex gap-2 align-items-center flex-wrap">
+                {track.cover && validCover(track.cover) && (
+                  <img className="song-admin-art" alt="Capa da faixa" src={track.cover} />
+                )}
+                <Upload
+                  area="fotos"
+                  label="Enviar capa"
+                  onBusy={setBusy}
+                  onFile={(url) => setTrack({ ...track, cover: url })}
+                />
+                {track.cover && (
+                  <button className="btn btn-link" onClick={() => setTrack({ ...track, cover: '' })}>
+                    Remover capa
+                  </button>
+                )}
+              </div>
+              <small className="text-secondary">
+                Para vídeos do YouTube, a miniatura aparece automaticamente quando não há capa.
+              </small>
+              <label className="form-label">
                 Link de áudio, Spotify ou YouTube
                 <input
                   type="url"
                   className="form-control mt-1"
                   value={track.url}
+                  maxLength={1200}
                   placeholder="https://"
                   onChange={(e) => setTrack({ ...track, url: e.target.value })}
                 />
               </label>
               <div className="d-flex gap-2 flex-wrap">
                 <button className="btn" onClick={() => add(track)}>
-                  <Plus size={16} />
-                  Adicionar link
+                  {editing === null ? (
+                    <>
+                      <Plus size={16} />
+                      Adicionar link
+                    </>
+                  ) : (
+                    <>Aplicar alterações</>
+                  )}
                 </button>
                 <Upload
                   area="musica"
                   label="Enviar áudio"
                   onBusy={setBusy}
-                  onFile={(url, title) => add({ title: track.title.trim() || title, url })}
+                  onFile={(url, title) => add({ ...track, title: track.title.trim() || title, url })}
                 />
               </div>
               <small className="text-secondary d-block mt-2">
@@ -167,17 +247,17 @@ export function Tracks({ brand }: { brand: Brand }) {
           )}
           <button
             className="btn btn-primary w-100 mt-3"
-            disabled={busy || !!track.url || !!track.title || (lib.enabled && !lib.tracks.length)}
+            disabled={busy || pending || (lib.enabled && !lib.tracks.length)}
             onClick={save}
           >
             <Save size={16} />
             {saved ? 'Seleção salva' : 'Salvar seleção'} · {lib.tracks.length}/30
           </button>
-          {(track.url || track.title) && (
+          {pending && (
             <small>
-              Adicione a faixa ou{' '}
-              <button className="btn btn-link px-1" onClick={() => setTrack({ title: '', url: '' })}>
-                limpe os campos
+              {editing === null ? 'Adicione a faixa ou' : 'Aplique as alterações ou'}{' '}
+              <button className="btn btn-link px-1" onClick={clear}>
+                {editing === null ? 'limpe os campos' : 'cancele a edição'}
               </button>{' '}
               antes de salvar.
             </small>

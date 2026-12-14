@@ -1089,7 +1089,7 @@ test('Sale and rental navigation switches metadata, city selection, budget and b
   } finally { await app.close(); }
 });
 
-test('Switching songs leaves only one paused player and resets the prior track error', async () => {
+test('The queue collapses only on playback, can be pinned and keeps one audio element', async () => {
   const { MusicPlayer } = await import('./components/Media');
   const original = globalThis.fetch;
   const container = win.document.createElement('div');
@@ -1109,7 +1109,21 @@ test('Switching songs leaves only one paused player and resets the prior track e
     assert.equal(container.querySelector('audio')!.src, 'https://music.example/two.mp3');
     assert.equal(container.querySelector('audio')!.autoplay, false);
     assert.equal(container.querySelector('.music-panel p')!.hasAttribute('hidden'), true);
-    await act(async () => container.querySelector<HTMLButtonElement>('.music-trigger')!.click());
+    const second = container.querySelector('audio')!;
+    await act(async () => { second.dispatchEvent(new win.Event('playing')); });
+    assert.ok(container.querySelector('.music-dock'));
+    assert.equal(container.querySelector('.music-list'), null);
+    await act(async () => container.querySelector<HTMLButtonElement>('.dock-title')!.click());
+    assert.equal(container.querySelector('audio'), second);
+    await act(async () => container.querySelector<HTMLButtonElement>('.pin-queue')!.click());
+    await act(async () => { second.dispatchEvent(new win.Event('ended')); });
+    assert.equal(container.querySelector('audio')!.src, 'https://music.example/one.mp3');
+    await act(async () => { container.querySelector('audio')!.dispatchEvent(new win.Event('playing')); });
+    assert.ok(container.querySelector('.music-list'));
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Recolher player"]')!.click());
+    await act(async () => { win.dispatchEvent(new win.Event('property-video-play')); });
+    assert.ok(container.querySelector('[aria-label="Reproduzir música"]'));
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Fechar e interromper música"]')!.click());
     assert.equal(container.querySelector('audio'), null);
   } finally {
     globalThis.fetch = original;
