@@ -95,6 +95,10 @@ test('Both brands render the architectural editorial catalog with their own iden
     const app = await mount(path, true);
     assert.equal(app.container.querySelector('[data-site-brand]')?.getAttribute('data-site-brand'), brand);
     assert.equal(win.document.documentElement.dataset.brand, brand);
+    assert.equal(app.container.querySelector('.logo-link img')?.getAttribute('src'), `/marcas/${brand}/logo-branca.svg`);
+    assert.equal(app.container.querySelector('.contact-guide img')?.getAttribute('src'), `/marcas/${brand}/logo-branca.svg`);
+    assert.equal(win.document.head.querySelector('link[rel="icon"][type="image/svg+xml"]')?.getAttribute('href'), `/marcas/${brand}/favicon.svg`);
+    assert.equal(win.document.head.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href'), `/marcas/${brand}/icone-180.png`);
     assert.equal(win.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'), color);
     for (const selector of ['.hero-top', '.hero-stage', '.reference-story', '.space-board', '#imoveis', '#filmes', '#contato', '.footer-wordmark']) assert.ok(app.container.querySelector(selector), `${brand}: ${selector}`);
     assert.equal(app.container.querySelectorAll('.property-card').length, 3);
@@ -677,7 +681,7 @@ test('A browser without a canvas context still receives the brand and a complete
     await act(async () => photo.dispatchEvent(new win.Event('load')));
     const timeline = gsap.getById('brand-pixel-preloader')!;
     timeline.pause();
-    assert.ok(app.container.querySelector('.entry-brand .construalv-word'));
+    assert.equal(app.container.querySelector('.entry-brand img')?.getAttribute('src'), '/marcas/construalv/logo-branca.svg');
     assert.equal(app.container.querySelector('.architectural-entry')!.classList.contains('is-painted'), false);
     await act(async () => { timeline.totalProgress(1); });
     assert.equal(app.container.querySelector('.architectural-entry'), null);

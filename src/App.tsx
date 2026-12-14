@@ -143,6 +143,9 @@ export function App() {
   useSiteInteractions(siteRef, { ...animationOptions, catalogKey });
   if (path.startsWith('/admin')) return <Admin />;
   return <div ref={siteRef} data-site-brand={brand} className="public-site">
+    <link rel="icon" type="image/x-icon" href={`/marcas/${brand}/favicon.ico`} />
+    <link rel="icon" type="image/svg+xml" href={`/marcas/${brand}/favicon.svg`} />
+    <link rel="apple-touch-icon" sizes="180x180" href={`/marcas/${brand}/icone-180.png`} />
     <LuminaBackdrop global enabled={motion && entry.readyForSite} />
     {entry.active && <ArchitecturalPreloader key={brand} brand={brand} motion={motion} image={heroFilmProperty ? presentationImages(heroFilmProperty).hero : undefined} ready={!loading} failed={!loading && (!!loadError || !heroFilmProperty?.images[0])} onReveal={entry.reveal} onFinish={entry.finish} />}
     <div className="site-content" inert={entry.active}>
@@ -155,7 +158,7 @@ export function App() {
         <Link href={`${base || '/'}#servicos`}>Como funciona</Link>
         <Link href={`${base || '/'}#filmes`}>Vídeos</Link>
       </nav>
-      <Link className="logo-link" href={base || '/'} aria-label={brand === 'acha' ? 'Acha Seu Imóvel, início' : 'Construalv, início'}><BrandMark brand={brand} /></Link>
+      <Link className="logo-link" href={base || '/'} aria-label={brand === 'acha' ? 'Acha Seu Imóvel, início' : 'Construalv, início'}><BrandMark brand={brand} light={landingPage && !headerScrolled} /></Link>
       <div className="header-right">
         <Link href={`${base}/favoritos`} className="saved-link"><Heart size={16} />Sua seleção{favorites.length > 0 && <span>{favorites.length}</span>}</Link>
         <button className="button header-contact" onClick={() => setContact('general')}>Falar com a equipe <ArrowUpRight size={17} /></button>
@@ -188,7 +191,7 @@ export function App() {
             <div className="soleira-contact-main"><div className="closing-content"><h2><span>Vamos encontrar</span><em>o seu lugar?</em></h2><p>Conte o que você procura. A equipe entra em contato para conversar sobre os imóveis e combinar os próximos passos.</p></div>
               <div className="soleira-contact-form"><ContactForm key={brand} brand={brand} property={null} onClose={() => document.querySelector('#imoveis')?.scrollIntoView({ behavior: scrollBehavior() })} /></div>
             </div>
-            <aside className="contact-guide"><BrandMark brand={brand} /><div><h3>Escolha com calma.<br /><em>Conte com a equipe.</em></h3><p>Fotos, vídeos e detalhes para conhecer os espaços. Uma conversa para entender o próximo passo.</p></div><div className="contact-guide-links"><Link href={`${base}/favoritos`}>Rever minha seleção <Heart size={18} /></Link><Link href={catalogUrl(brand)}>Explorar o catálogo <ArrowUpRight size={19} /></Link></div><small>Disponibilidade, condições e visitas serão confirmadas pela equipe.</small></aside>
+            <aside className="contact-guide"><BrandMark brand={brand} light /><div><h3>Escolha com calma.<br /><em>Conte com a equipe.</em></h3><p>Fotos, vídeos e detalhes para conhecer os espaços. Uma conversa para entender o próximo passo.</p></div><div className="contact-guide-links"><Link href={`${base}/favoritos`}>Rever minha seleção <Heart size={18} /></Link><Link href={catalogUrl(brand)}>Explorar o catálogo <ArrowUpRight size={19} /></Link></div><small>Disponibilidade, condições e visitas serão confirmadas pela equipe.</small></aside>
           </section>
         </>}
       </>}

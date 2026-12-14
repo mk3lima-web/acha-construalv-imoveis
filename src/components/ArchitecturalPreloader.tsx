@@ -146,7 +146,7 @@ export function ArchitecturalPreloader({ brand, image, ready, failed, motion, on
   return <div ref={scope} className="architectural-entry pixel-entry" data-preloader-brand={brand} role="region" aria-label={`Abertura ${brand === 'acha' ? 'Acha Seu Imóvel' : 'Construalv'}`}>
     <canvas className="entry-pixel-mask" aria-hidden="true" />
     <div className="architectural-window" aria-hidden="true">{image && <img src={image} alt="" fetchPriority="high" decoding="async" />}</div>
-    <div className="entry-brand" aria-hidden="true"><BrandMark brand={brand} /></div>
+    <div className="entry-brand" aria-hidden="true"><BrandMark brand={brand} light /></div>
     <div className="entry-line entry-chrome" aria-hidden="true"><span /></div>
     <p className="architectural-note entry-chrome" role="status">Preparando sua visita.</p>
   </div>;
