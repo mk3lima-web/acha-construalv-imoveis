@@ -74,7 +74,7 @@ export function Gallery({
           </>
         }
       >
-        <GalleryCarousel property={property} start={initial} motion={motion} />
+        <GalleryCarousel key={property.images.join('|')} property={property} start={initial} motion={motion} />
       </Suspense>
     </Modal>
   );

@@ -19,9 +19,11 @@ export function validMedia(value: unknown): value is string {
   }
 }
 
+export const listingLogo = (brand: Brand) => `/marcas/${brand}/logo-azul.png`;
+
 export function listingImages(brand: Brand, images?: string[]): string[] {
-  const usable = Array.isArray(images) ? images.filter(validMedia) : [];
-  return usable.length ? usable : [`/marcas/${brand}/logo-azul.png`];
+  const usable = Array.isArray(images) ? [...new Set(images.filter(validMedia))] : [];
+  return usable.length ? usable : [listingLogo(brand)];
 }
 
 // A shared record has a single sale price. Never expose it as a monthly rent.

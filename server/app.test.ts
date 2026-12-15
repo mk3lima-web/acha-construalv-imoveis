@@ -157,7 +157,9 @@ test('Gateway projects prices and usable photos even for catalog data from older
   const { initialProperties } = await import('./catalog');
   for (const brand of ['acha','construalv'] as const) {
     const item = { ...initialProperties[0], brands: [brand], priceVisibility: 'on_request', priceCents: 225000, images: ['https://', '/assets/living.webp'] };
-    const { properties } = await siteCatalog(brand, async () => ({ properties: [item, { ...item, images: [] }] }));
+    const { properties, settings } = await siteCatalog(brand, async () => ({ properties: [item, { ...item, images: [] }] }));
+    assert.equal(settings.brand, brand);
+    assert.equal(settings.musicEnabled, false);
     assert.equal(properties[0].priceCents, null);
     assert.deepEqual(properties[0].images, ['/assets/living.webp']);
     assert.deepEqual(properties[1].images, ['/marcas/' + brand + '/logo-azul.png']);
@@ -199,4 +201,75 @@ test('Catalog failures are readable in Portuguese and a retry can succeed', asyn
     globalThis.fetch = async () => Response.json({ error: 'Confira o telefone.' }, { status: 400 });
     await assert.rejects(api('/api/leads'), /Confira o telefone/);
   } finally { globalThis.fetch = original; }
+});
+
+test('The gateway isolates incomplete listings and rejects an unreadable catalog without masking a real empty one', async () => {
+  const { siteCatalog } = await import('./site-db');
+  const { initialProperties, defaultSettings } = await import('./catalog');
+  for (const brand of ['acha', 'construalv'] as const) {
+    const settings = defaultSettings(brand);
+    const catalog = (properties: unknown[]) => siteCatalog(brand, async () => ({ properties, settings }));
+    const item = initialProperties[0];
+    const broken = [null, { id: 'incompleto' }, { ...item, area: null }, { ...item, features: [{}] }];
+    const mixed = await catalog([...broken, item, { ...item, status: 'draft' }, { ...item, brands: [] }]);
+    assert.deepEqual(mixed.properties, [item]);
+    assert.deepEqual((await catalog([])).properties, []);
+    await assert.rejects(catalog(broken), /catálogo/);
+    await assert.rejects(siteCatalog(brand, async () => ({ properties: [item], settings: { brand: 'errada' } })), /catálogo/);
+  }
+});
+
+test('SQLite and Vercel agree on Deskcomm routing, UTM, public prices and message limits', async () => {
+  const { siteGateway } = await import('./site-gateway');
+  const { origin } = await import('../src/seo');
+  const f = fixture();
+  try {
+    await f.claim();
+    const utm = { utm_source: 'teste', utm_content: 'capa', utm_medium: 'social', utm_campaign: 'campanha', utm_term: 'termo' };
+    const prefix = '[Locação | Araraquara/SP]';
+    const cases = [
+      ['acha', false, '', 'Oi', 'Oi', undefined],
+      ['acha', true, '', 'Oi', 'Oi', 125000],
+      ['construalv', true, 'Porto Alegre/RS', 'Oi', prefix + '\nOi', undefined],
+      ['construalv', false, 'Porto Alegre/RS', '', '[Locação | Porto Alegre/RS]', undefined],
+      ['construalv', false, 'other', 'Oi', '[Locação | Triagem]\nOi', undefined],
+      ['construalv', true, '', prefix + '\nOi', prefix + '\nOi', 125000, true],
+      ['construalv', true, '', 'x'.repeat(2000), null, undefined],
+    ] as const;
+    for (const [i, [brand, specific, city, message, expected, price, rentalOnly]] of cases.entries()) {
+      const rows = await (await f.call('/api/admin/properties', 'GET', undefined, 'owner')).json();
+      const house = rows.find((row: { id: string }) => row.id === 'casa-araraquara');
+      const p = { ...house, priceCents: 125000, priceVisibility: 'show', brands: rentalOnly ? ['construalv'] : ['acha', 'construalv'] };
+      assert.equal((await f.call('/api/admin/properties/' + p.id, 'PUT', p, 'owner')).status, 200);
+      const id = 'audit-comparison-' + i;
+      const lead = { externalId: id, brand, city, message, utm, propertyId: specific ? p.id : undefined, phone: '+5511000000000', name: 'Teste', privacyConsent: true };
+      const local = await f.call('/api/leads', 'POST', lead, null, { PUBLIC_SITE_ORIGIN: origin });
+      let captured: unknown;
+      const remote = await siteGateway(new Request(origin + '/api/gateway?route=leads', {
+        method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(lead),
+      }), async (action, data) => {
+        if (action === 'limit') return 1;
+        if (action === 'catalog') return (await f.call('/api/catalog?brand=' + brand)).json();
+        if (action === 'capture') { captured = data.value; return false; }
+        throw new Error('Unexpected action');
+      }, async () => { throw Error('No external delivery'); });
+      const saved = f.sqlite.prepare('SELECT payload FROM leads WHERE id=?').get(id);
+      if (expected === null) {
+        assert.equal(local.status, 400);
+        assert.equal(remote.status, 400);
+        assert.equal(saved, undefined);
+        assert.equal(captured, undefined);
+        continue;
+      }
+      assert.equal(local.status, 201);
+      assert.equal(remote.status, 200);
+      const payload = JSON.parse(String(saved?.payload));
+      assert.deepEqual(captured, payload);
+      assert.equal(payload.mensagem, expected);
+      assert.equal(payload.imovel_preco_centavos, price);
+      const base = brand === 'construalv' ? '/construalv' : '';
+      assert.equal(payload.pagina_url, origin + (specific ? base + '/imovel/' + p.id : base || '/'));
+      for (const [key, value] of Object.entries(utm)) assert.equal(payload[key], value);
+    }
+  } finally { f.sqlite.close(); }
 });

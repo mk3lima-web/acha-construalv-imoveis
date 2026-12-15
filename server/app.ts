@@ -1,7 +1,7 @@
-import { contactPath, publicListing, publicPrice } from '../src/listing';
-import { rentalMessage } from './rental-lead';
+import { publicListing } from '../src/listing';
+import { readLead, deskcommPayload } from './deskcomm';
 import { initialProperties, defaultSettings } from './catalog';
-import { InputError, cleanText, isBrand, validateProperty, validateSettings } from './validation';
+import { InputError, isBrand, validateProperty, validateSettings } from './validation';
 import type { Brand, Property } from '../src/types';
 import { panelAuth, type PanelAuthEnv } from './panel-auth';
 
@@ -160,29 +160,19 @@ export async function handleApi(req: Request, env: Env, ctx: Context): Promise<R
     if (path === '/api/leads' && req.method === 'POST') {
       const v = await body(req);
       if (v.website) return json({ ok: true }, 202);
-      if (!isBrand(v.brand)) throw new InputError('Site inválido.');
-      const name = cleanText(v.name, 120, true), phone = cleanText(v.phone, 30, true).replace(/[\s()-]/g, ''), email = cleanText(v.email, 180), message = cleanText(v.message, 2000);
-      if (!/^\+[1-9]\d{9,14}$/.test(phone)) throw new InputError('Informe o WhatsApp com país e DDD.');
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new InputError('Confira seu e-mail.');
-      if (v.privacyConsent !== true) throw new InputError('Confirme o uso dos dados para responder ao seu contato.');
-      const id = cleanText(v.externalId, 80, true); if (!/^[A-Za-z0-9_-]{16,80}$/.test(id)) throw new InputError('Identificação do envio inválida.');
-      let property: Property | null = null;
-      if (v.propertyId) {
-        const r = await db.prepare("SELECT * FROM properties WHERE id=? AND status='published'").bind(cleanText(v.propertyId, 80)).first<Row>();
-        if (!r || !(property = hydrate(r)).brands.includes(v.brand)) throw new InputError('Imóvel não encontrado.', 404);
+      const lead = readLead(v);
+      const { id, brand, propertyId } = lead;
+      let catalog: Property[] = [];
+      if (propertyId) {
+        const row = await db.prepare("SELECT * FROM properties WHERE id=? AND status='published'").bind(propertyId).first<Row>();
+        if (row) catalog = [hydrate(row)];
+      } else if (brand === 'construalv') {
+        catalog = (await db.prepare("SELECT * FROM properties WHERE status='published'").all<Row>()).results.map(hydrate);
       }
-      let crmMessage = message;
-      if (v.brand === 'construalv') {
-        const catalog = property ? [property] : (await db.prepare("SELECT * FROM properties WHERE status='published'").all<Row>()).results.map(hydrate);
-        const routed = rentalMessage({ ...v, message: '' }, catalog);
-        if (routed && !message.startsWith(routed)) crmMessage = rentalMessage(v, catalog) || message;
-      }
-      if (property) property = publicPrice(v.brand, property);
-      const payload: Record<string, unknown> = { external_id: id, name, phone, ...(email ? { email } : {}), site_origem: v.brand === 'acha' ? 'acha-seu-imovel' : 'construalv', pagina_url: publicSiteOrigin(url, env.PUBLIC_SITE_ORIGIN) + contactPath(v.brand, property?.id), tipo_interesse: ['visita', 'informacoes'].includes(v.interest) ? v.interest : 'informacoes', mensagem: crmMessage, privacidade_aceita: true, ...(property ? { imovel_id: property.id, imovel_titulo: property.title, ...(property.priceVisibility === 'show' ? { imovel_preco_centavos: property.priceCents } : {}) } : {}) };
-      for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) { const value = v.utm?.[key]; if (typeof value === 'string') payload[key] = value.slice(0, 250); }
-      const result = await db.prepare("INSERT OR IGNORE INTO leads (id,brand,property_id,payload,status,attempts,created_at) VALUES (?,?,?,?,'pending',0,?)").bind(id, v.brand, property?.id || null, JSON.stringify(payload), new Date().toISOString()).run();
-      if (result.meta.changes && crmConfig(env, v.brand).url && crmConfig(env, v.brand).secret) ctx.waitUntil(sendLead(db, env, id).catch(() => {}));
-      else if (result.meta.changes) console.warn('crm.delivery_pending_configuration', { brand: v.brand });
+      const payload = deskcommPayload(lead, catalog, publicSiteOrigin(url, env.PUBLIC_SITE_ORIGIN));
+      const result = await db.prepare("INSERT OR IGNORE INTO leads (id,brand,property_id,payload,status,attempts,created_at) VALUES (?,?,?,?,'pending',0,?)").bind(id, brand, propertyId ?? null, JSON.stringify(payload), new Date().toISOString()).run();
+      if (result.meta.changes && crmConfig(env, brand).url && crmConfig(env, brand).secret) ctx.waitUntil(sendLead(db, env, id).catch(() => {}));
+      else if (result.meta.changes) console.warn('crm.delivery_pending_configuration', { brand });
       return json({ ok: true, message: 'Seu interesse foi registrado. A equipe poderá consultar sua solicitação.' }, result.meta.changes ? 201 : 200);
     }
     return json({ error: 'Rota não encontrada.' }, 404);

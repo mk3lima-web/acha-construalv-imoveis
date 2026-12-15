@@ -1,4 +1,5 @@
-import { brandRoot, propertyUrl, publicListing } from './listing';
+import { brandRoot, propertyUrl, listingImages, listingLogo } from './listing';
+import { catalogError, readPublicCatalog } from './publicCatalog';
 import { metadata, updateHead } from './seo';
 import { rentalCities, rentalDescription, rentalPrice } from './rentals';
 import React, { useEffect, useRef, useState } from 'react';
@@ -134,20 +135,40 @@ export function App() {
   }, [path, base, brand, detailId, detail, loading]);
   const cities = renting ? rentalCities(properties) : [];
   const pending = useRef<AbortController | null>(null);
+  function onPhotoError(event: React.SyntheticEvent) {
+    const image = event.target;
+    if (!(image instanceof Element) || image.tagName !== 'IMG') return;
+    const src = image.getAttribute('src');
+    if (!src || src === listingLogo(brand)) return;
+    // A reload can retry temporary failures. A tour may have its own photo order.
+    const removePhoto = (p: Property) => p.images.includes(src)
+      ? { ...p, images: listingImages(brand, p.images.filter(url => url !== src)) }
+      : p;
+    if (properties.some(p => p.images.includes(src))) {
+      setProperties(current => current.map(removePhoto));
+    }
+    if (gallery?.property.images.includes(src)) {
+      setGallery(current => {
+        if (!current) return null;
+        const property = removePhoto(current.property);
+        return { property, index: Math.min(current.index, property.images.length - 1) };
+      });
+    }
+  }
   function refresh() {
     pending.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
     setLoading(true);
     setLoadError('');
-    api<{ properties: Property[]; settings: BrandSettings }>(`/api/catalog?brand=${brand}`, { signal: controller.signal })
+    api<unknown>(`/api/catalog?brand=${brand}`, { signal: controller.signal })
       .then(data => {
         if (controller.signal.aborted) return;
-        if (!Array.isArray(data?.properties) || !data.settings) throw new Error('Não foi possível carregar o catálogo. Tente novamente.');
-        setProperties(data.properties.map(item => publicListing(brand, item)));
-        setSettings(data.settings);
+        const catalog = readPublicCatalog(brand, data);
+        setProperties(catalog.properties);
+        setSettings(catalog.settings);
       })
-      .catch(error => { if (!controller.signal.aborted) setLoadError(error.message); })
+      .catch(() => { if (!controller.signal.aborted) setLoadError(catalogError); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
   }
   useEffect(() => {
@@ -193,7 +214,7 @@ export function App() {
   useSiteAnimations(siteRef, animationOptions);
   useCatalogAnimations(siteRef, { ...animationOptions, catalogKey });
   useSiteInteractions(siteRef, { ...animationOptions, catalogKey });
-  return <div ref={siteRef} data-site-brand={brand} className="public-site">
+  return <div ref={siteRef} onErrorCapture={onPhotoError} data-site-brand={brand} className="public-site">
     <link rel="icon" type="image/x-icon" href={`/marcas/${brand}/favicon.ico`} />
     <link rel="icon" type="image/svg+xml" href={`/marcas/${brand}/favicon.svg`} />
     <link rel="apple-touch-icon" sizes="180x180" href={`/marcas/${brand}/icone-180.png`} />
@@ -248,7 +269,7 @@ export function App() {
       </>}
     </main>
     <PropertyFooter brand={brand} property={heroProperty} motion={motion} ready={!loading && !entry.active} onContact={() => setContact(renting && detail ? detail : 'general')} />
-    {settings && <MusicPlayer key={settings.brand} settings={settings} />}{contact && <Contact cities={cities} brand={brand} property={contact === 'general' ? null : contact} onClose={() => setContact(null)} />}{video && <VideoModal property={video} onClose={() => setVideo(null)} />}{gallery && <Gallery property={gallery.property} start={gallery.index} motion={motion} onClose={() => setGallery(null)} />}
+    {settings && <MusicPlayer key={settings.brand} settings={settings} />}{contact && <Contact cities={cities} brand={brand} property={contact === 'general' ? null : properties.find(p => p.id === contact.id) ?? contact} onClose={() => setContact(null)} />}{video && <VideoModal property={video} onClose={() => setVideo(null)} />}{gallery && <Gallery property={gallery.property} start={gallery.index} motion={motion} onClose={() => setGallery(null)} />}
     </div>
   </div>;
 }

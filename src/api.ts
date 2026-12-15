@@ -1,7 +1,9 @@
+import { catalogError } from './publicCatalog.js';
+
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const catalog = path.split('?')[0] === '/api/catalog';
   const fallback = catalog
-    ? 'Não foi possível carregar o catálogo. Tente novamente.'
+    ? catalogError
     : 'Não foi possível concluir. Tente novamente.';
   let response: Response;
   let data;

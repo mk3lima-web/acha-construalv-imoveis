@@ -29,6 +29,7 @@ import {
   ArrowDown,
   CalendarDays,
 } from 'lucide-react';
+import { rentalCity } from './rentals';
 import { validMedia } from './listing';
 import { api, amountToCents, money } from './api';
 import type { Brand, BrandSettings, Lead, Property, Session } from './types';
@@ -382,6 +383,9 @@ export default function Admin() {
                           <small>
                             {[p.city, p.state].filter(Boolean).join(' / ') || 'Cidade a confirmar'} · {p.id}
                           </small>
+                          {p.brands.includes('construalv') && !rentalCity(p) && (
+                            <small className="text-warning-emphasis">Locação em triagem · Confira cidade e UF</small>
+                          )}
                         </span>
                       </button>
                       <div className="listing-details">
@@ -808,6 +812,11 @@ function PropertyEditor({
               />
             </label>
           </div>
+          {p.brands.includes('construalv') && !rentalCity(p) && (
+            <p className="alert alert-warning" role="status">
+              Informe a cidade e a UF para encaminhar os contatos de locação à equipe local. Sem esses dados, o Deskcomm envia as consultas para a triagem.
+            </p>
+          )}
           <div className="form-grid">
             <label>
               Bairro

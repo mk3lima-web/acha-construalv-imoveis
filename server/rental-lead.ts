@@ -10,5 +10,7 @@ export function rentalMessage(lead: { propertyId?: unknown; city?: unknown; mess
   const city = property ? rentalCity(property) : rentalCities(rentals).find(c => c === lead.city);
   const prefix = `[Locação | ${city || 'Triagem'}]`;
   const message = typeof lead.message === 'string' ? lead.message.trim() : '';
+  // A bridge may already have added the exact server-derived routing line.
+  if (message === prefix || message.startsWith(prefix + '\n')) return message;
   return message ? prefix + '\n' + message : prefix;
 }

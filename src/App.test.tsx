@@ -1240,3 +1240,21 @@ test('SoundCloud playback uses the reported duration and moves on only at FINISH
     await act(async () => root.unmount());
   }
 });
+
+test('A failed image advances to another photo, then the brand logo, without changing saved records', async () => {
+  for (const brand of ['acha', 'construalv']) {
+    const app = await mount((brand === 'acha' ? '' : '/construalv') + '/imovel/casa-araraquara', true);
+    try {
+      const photo = () => app.container.querySelector('.detail-main-photo img');
+      for (const src of initialProperties[0].images) {
+        assert.equal(photo()?.getAttribute('src'), src);
+        await act(async () => { photo()?.dispatchEvent(new win.Event('error')); });
+      }
+      const logo = '/marcas/' + brand + '/logo-azul.png';
+      assert.equal(photo()?.getAttribute('src'), logo);
+      await act(async () => { photo()?.dispatchEvent(new win.Event('error')); });
+      assert.equal(photo()?.getAttribute('src'), logo);
+      assert.equal(win.document.querySelector('meta[property="og:image"]')?.getAttribute('content')?.endsWith(logo), true);
+    } finally { await app.close(); }
+  }
+});

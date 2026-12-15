@@ -1,8 +1,7 @@
-import { contactPath } from '../src/listing.js';
+import { readLead, deskcommPayload } from './deskcomm.js';
 import { access, enforceLimit, json } from './site-access.js';
 import { siteCall, siteCatalog, sessionKey, sessionInfo, type SiteCall } from './site-db.js';
-import { cleanText, InputError, isBrand, validateProperty, validateSettings } from './validation.js';
-import { rentalMessage } from './rental-lead.js';
+import { InputError, isBrand, validateProperty, validateSettings } from './validation.js';
 import { origin } from '../src/seo.js';
 
 async function readBody(request: Request) {
@@ -45,46 +44,14 @@ async function deliver(id: string, call: SiteCall, fetcher: typeof fetch) {
   await call('finish', { id, attempt: delivery.attempt, ok });
   return ok;
 }
-async function capture(req: Request, v: any, call: SiteCall, fetcher: typeof fetch) {
+async function capture(req: Request, v: Record<string, unknown>, call: SiteCall, fetcher: typeof fetch) {
   if (v.website) return json({ ok: true }, 202);
-  if (!isBrand(v.brand)) throw new InputError('Site inválido.');
-  const id = cleanText(v.externalId, 80, true);
-  const name = cleanText(v.name, 120, true),
-    phone = cleanText(v.phone, 30, true).replace(/[\s()-]/g, ''),
-    email = cleanText(v.email, 180);
-  let message = cleanText(v.message, 2000);
-  if (!/^[A-Za-z0-9_-]{16,80}$/.test(id)) throw new InputError('Identificação inválida.');
-  if (!/^\+[1-9]\d{9,14}$/.test(phone)) throw new InputError('Informe o WhatsApp com país e DDD.');
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new InputError('Confira seu e-mail.');
-  if (v.privacyConsent !== true) throw new InputError('Confirme o uso dos dados para o atendimento.');
+  const lead = readLead(v);
+  const { id, brand } = lead;
   await enforceLimit(req, call, 'lead', 25);
-  const rental = v.brand === 'construalv';
-  const properties = (await siteCatalog(v.brand, call)).properties;
-  const property = properties.find((p) => p.id === v.propertyId);
-  if (v.propertyId && !property) throw new InputError('Imóvel não encontrado.', 404);
-  if (rental) message = rentalMessage({ ...v, message }, properties)!;
-  if (message.length > 2000) throw new InputError('Reduza a mensagem para até 1.900 caracteres.');
-  const value: Record<string, unknown> = {
-    external_id: id,
-    name,
-    phone,
-    ...(email ? { email } : {}),
-    site_origem: rental ? 'construalv' : 'acha-seu-imovel',
-    pagina_url: origin + contactPath(v.brand, property?.id),
-    tipo_interesse: v.interest === 'visita' ? 'visita' : 'informacoes',
-    mensagem: message,
-    privacidade_aceita: true,
-    ...(property
-      ? {
-          imovel_id: property.id,
-          imovel_titulo: property.title,
-          ...(property.priceVisibility === 'show' ? { imovel_preco_centavos: property.priceCents } : {}),
-        }
-      : {}),
-  };
-  for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'])
-    if (typeof v.utm?.[k] === 'string') value[k] = v.utm[k].slice(0, 250);
-  const fresh = await call('capture', { id, brand: v.brand, value });
+  const { properties } = await siteCatalog(brand, call);
+  const value = deskcommPayload(lead, properties, origin);
+  const fresh = await call('capture', { id, brand, value });
   if (fresh) await deliver(id, call, fetcher).catch(() => false);
   return json({ ok: true }, fresh ? 201 : 200);
 }
