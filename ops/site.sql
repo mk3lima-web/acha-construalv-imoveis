@@ -66,7 +66,8 @@ begin
   if acao='catalog' and marca_site in ('acha','construalv') then
     return jsonb_build_object('settings',(select dados_cfg.dados from imoveis_web.config dados_cfg where marca=marca_site),
       'properties',coalesce((select jsonb_agg(
-        case when marca_site='construalv' and (i.dados->'brands') ? 'acha'
+        case when (i.dados->>'priceVisibility') is distinct from 'show'
+          or (marca_site='construalv' and (i.dados->'brands') ? 'acha')
           then i.dados||'{"priceVisibility":"on_request","priceCents":null}'::jsonb else i.dados end
         order by i.ordem) from imoveis_web.imoveis i where i.dados->>'status'='published' and (i.dados->'brands') ? marca_site),'[]'::jsonb));
   elsif acao='limit' then

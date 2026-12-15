@@ -54,6 +54,7 @@ insert into public.webhook_sources values ('7abf83eb-fbc1-4fe5-9e93-516670bd4439
         assert.equal(url, 'https://deskcomm-imoveis.vercel.app/api/v1/webhooks/in/test-path');
         assert.equal(opt.headers['x-deskcomm-signature'].length, 64);
         assert.match(JSON.parse(opt.body).mensagem, /^\[Locação \| Araraquara\/SP\]/);
+        assert.equal(new URL(JSON.parse(opt.body).pagina_url).pathname, '/construalv/imovel/casa-araraquara');
         delivered++;
         if (delivered === 1) return Response.json({}, { status: 503 });
         return Response.json({ data: { lead_id: 'test' } });
@@ -97,10 +98,23 @@ insert into public.webhook_sources values ('7abf83eb-fbc1-4fe5-9e93-516670bd4439
   await call('admin/leads/' + lead.externalId + '/send', {});
   assert.equal(delivered, 2);
   assert.equal((await call('admin/leads'))[0].status, 'sent');
-  const edit = { ...created, status: 'archived' };
+  const update = (listing, changes) =>
+    call('admin/properties/' + listing.id, { ...listing, ...changes }, 200, 'PUT');
+  await call('admin/properties/' + p.id, { ...created, images: ['https://', p.images[0]] }, 400, 'PUT');
+  const hidden = await update(created, { priceVisibility: 'on_request' });
+  // Exercise the SQL directly to ensure the HTTP projection cannot hide a database regression.
+  assert.equal((await rpc('catalog', { brand: 'acha' })).properties[0].priceCents, null);
+  assert.equal((await call('admin/properties'))[0].priceCents, 10000);
+  const rental = await update(hidden, { brands: ['construalv'], priceVisibility: 'show', priceCents: 225000 });
+  assert.equal((await rpc('catalog', { brand: 'construalv' })).properties[0].priceCents, 225000);
+  const privateRent = await update(rental, { priceVisibility: 'on_request' });
+  assert.equal((await rpc('catalog', { brand: 'construalv' })).properties[0].priceCents, null);
+  assert.equal((await call('admin/properties'))[0].priceCents, 225000);
+  const edit = { ...privateRent, status: 'archived' };
   await call('admin/properties/' + p.id, edit, 200, 'PUT');
   await call('admin/properties/' + p.id, edit, 409, 'PUT');
   assert.equal((await call('catalog&brand=acha')).properties.length, 0);
+  assert.equal((await call('catalog&brand=construalv')).properties.length, 0);
   assert.equal((await call('admin/properties')).length, 1);
   const cfg = {
     brand: 'acha',

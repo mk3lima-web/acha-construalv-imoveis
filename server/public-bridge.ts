@@ -1,6 +1,7 @@
 import { isDeleted } from '../src/panelData.js';
 import { rentalMessage } from './rental-lead.js';
-import { rentalListing } from '../src/rentals.js';
+import { publicPrice } from '../src/listing.js';
+import type { Property } from '../src/types.js';
 type Backend = { origin?: string; token?: string };
 const json = (error: string, status: number, extra: HeadersInit = {}) => Response.json({ error }, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra } });
 const authGet = ['auth/get-session', 'auth/ok'];
@@ -84,9 +85,10 @@ export async function forwardPublicRequest(request: Request, backend: Backend, f
       const items = await response.json();
       return Response.json(Array.isArray(items) ? items.filter(item => !isDeleted(item)) : items, { headers: outgoing });
     }
-    if (response.ok && route === 'catalog' && destination.searchParams.get('brand') === 'construalv') {
+    if (response.ok && route === 'catalog') {
+      const brand = destination.searchParams.get('brand') === 'construalv' ? 'construalv' : 'acha';
       const data = await response.json();
-      if (Array.isArray(data.properties)) data.properties = data.properties.map(rentalListing);
+      if (Array.isArray(data.properties)) data.properties = data.properties.map((item: Property) => publicPrice(brand, item));
       return Response.json(data, { headers: outgoing });
     }
     return new Response(response.body, { status: response.status, headers: outgoing });

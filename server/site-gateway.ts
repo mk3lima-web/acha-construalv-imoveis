@@ -1,3 +1,4 @@
+import { contactPath } from '../src/listing.js';
 import { access, enforceLimit, json } from './site-access.js';
 import { siteCall, siteCatalog, sessionKey, sessionInfo, type SiteCall } from './site-db.js';
 import { cleanText, InputError, isBrand, validateProperty, validateSettings } from './validation.js';
@@ -69,7 +70,7 @@ async function capture(req: Request, v: any, call: SiteCall, fetcher: typeof fet
     phone,
     ...(email ? { email } : {}),
     site_origem: rental ? 'construalv' : 'acha-seu-imovel',
-    pagina_url: origin + (rental ? '/construalv' : '') + (property ? '/imovel/' + property.id : ''),
+    pagina_url: origin + contactPath(v.brand, property?.id),
     tipo_interesse: v.interest === 'visita' ? 'visita' : 'informacoes',
     mensagem: message,
     privacidade_aceita: true,

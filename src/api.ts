@@ -1,7 +1,24 @@
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(path, { ...options, headers: { ...(options.body ? { 'content-type': 'application/json' } : {}), ...options.headers } });
-  const data = await response.json();
-  if (!response.ok) throw new Error((typeof data.error === 'string' ? data.error : data.message) || 'Não foi possível concluir. Tente novamente.');
+  const catalog = path.split('?')[0] === '/api/catalog';
+  const fallback = catalog
+    ? 'Não foi possível carregar o catálogo. Tente novamente.'
+    : 'Não foi possível concluir. Tente novamente.';
+  let response: Response;
+  let data;
+  try {
+    response = await fetch(path, { ...options, headers: { ...(options.body ? { 'content-type': 'application/json' } : {}), ...options.headers } });
+    if (catalog && !response.ok) throw new Error(fallback);
+    const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+    if (type !== 'application/json' && !type?.endsWith('+json')) throw new Error(fallback);
+    data = await response.json();
+  } catch (error) {
+    if (options.signal?.aborted) throw error;
+    throw new Error(fallback);
+  }
+  if (!response.ok) {
+    const message = typeof data?.error === 'string' ? data.error : data?.message;
+    throw new Error(typeof message === 'string' && message ? message : fallback);
+  }
   return data;
 }
 export const money = (cents: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);

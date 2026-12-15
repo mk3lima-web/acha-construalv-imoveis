@@ -1,3 +1,4 @@
+import { publicPrice } from './listing.js';
 import type { Property } from './types';
 import { money } from './api.js';
 
@@ -11,12 +12,8 @@ export function rentalCities(properties: Property[]) {
   return [...new Set(properties.map(rentalCity).filter(Boolean))].sort((a,b) => a.localeCompare(b,'pt-BR'));
 }
 
-// D1 has one price per record. The price on a shared record belongs to Acha.
-export function rentalListing(p: Property): Property {
-  return p.brands.includes('acha') ? { ...p, priceCents: null, priceVisibility: 'on_request' } : p;
-}
 export function rentalPrice(p: Property) {
-  const rent = rentalListing(p);
+  const rent = publicPrice('construalv', p);
   return rent.priceVisibility === 'show' && rent.priceCents ? money(rent.priceCents) + '/mês' : 'Aluguel sob consulta';
 }
 export function rentalDescription(p: Property) {

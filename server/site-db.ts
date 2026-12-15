@@ -1,3 +1,4 @@
+import { publicListing } from '../src/listing.js';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Brand, BrandSettings, Property, Session } from '../src/types.js';
 import { origin } from '../src/seo.js';
@@ -28,6 +29,7 @@ export async function siteCatalog(
   brand: Brand,
   call: SiteCall = siteCall,
 ): Promise<{ properties: Property[]; settings: BrandSettings }> {
+  let catalog: { properties: Property[]; settings: BrandSettings };
   // Preview deployments are read-only, with no access to the production site key.
   if (process.env.VERCEL_ENV === 'preview' && !process.env.SITE_DB_KEY && call === siteCall) {
     const response = await fetch(origin + '/api/catalog?brand=' + brand, {
@@ -35,9 +37,11 @@ export async function siteCatalog(
       signal: AbortSignal.timeout(9000),
     });
     if (!response.ok) throw Error('Preview catalog unavailable');
-    return response.json();
+    catalog = await response.json();
+  } else {
+    catalog = await call('catalog', { brand });
   }
-  return call('catalog', { brand });
+  return { settings: catalog.settings, properties: catalog.properties.map(item => publicListing(brand, item)) };
 }
 
 export function cookieValue(request: Request, name: string) {

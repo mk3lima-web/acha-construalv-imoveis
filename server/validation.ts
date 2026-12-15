@@ -1,3 +1,4 @@
+import { validMedia } from '../src/listing.js';
 import type { Brand, Property, BrandSettings } from '../src/types';
 export class InputError extends Error { constructor(message: string, public status = 400) { super(message); } }
 export const isBrand = (s: unknown): s is Brand => s === 'acha' || s === 'construalv';
@@ -5,7 +6,11 @@ export function cleanText(value: unknown, max: number, required = false): string
   if (typeof value !== 'string') { if (required) throw new InputError('Preencha os campos obrigatórios.'); return ''; }
   const s = value.trim(); if (s.length > max || (required && !s)) throw new InputError('Confira o tamanho e o preenchimento dos campos.'); return s;
 }
-function media(value: unknown) { const s = cleanText(value, 1800); if (s && !(s.startsWith('/assets/') && !s.includes('..')) && !/^https:\/\//.test(s)) throw new InputError('Use um endereço HTTPS para a mídia.'); return s; }
+function media(value: unknown) {
+  const url = cleanText(value, 1800);
+  if (url && !validMedia(url)) throw new InputError('Use um endereço HTTPS completo ou um arquivo em /assets/ para a mídia.');
+  return url;
+}
 function nonNegative(value: unknown, name: string, integer = false, nullable = false): number | null {
   if (nullable && (value === null || value === '')) return null;
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || (integer && !Number.isSafeInteger(value))) throw new InputError(`Confira o campo ${name}.`);

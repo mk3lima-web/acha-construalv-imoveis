@@ -1,5 +1,5 @@
 import type { Brand, Property } from './types';
-import { rentalListing } from './rentals.js';
+import { listingImages, publicPrice } from './listing.js';
 
 export const origin = 'https://acha-construalv-imoveis.vercel.app';
 export const escapeHtml = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -12,7 +12,7 @@ export function metadata(brand: Brand, path: string, properties: Property[]) {
   const id = path.match(/\/imovel\/([a-z0-9-]+)$/)?.[1];
   const published = properties.filter(p => p.brands.includes(brand) && p.status === 'published');
   const item = published.find(p => p.id === id);
-  const p = item && rent ? rentalListing(item) : item;
+  const p = item ? publicPrice(brand, item) : undefined;
   const city = p?.city ? ' em ' + p.city + (p.state ? ' - ' + p.state : '') : '';
   const canonical = origin + path;
   const catalog = path === base + '/imoveis';
@@ -23,7 +23,7 @@ export function metadata(brand: Brand, path: string, properties: Property[]) {
   const description = p ? `${heading}. ${p.bedrooms} dormitórios, ${p.area.toLocaleString('pt-BR')} m². Veja fotos e consulte as condições de ${rent ? 'locação' : 'compra'}.`
     : rent ? (catalog ? 'Filtre imóveis para alugar por cidade, bairro, aluguel mensal e quartos. Veja fotos e consulte a disponibilidade com a equipe local.' : 'Aluguel de casas e apartamentos na Construalv. Compare bairros, veja fotos e vídeos e consulte as condições de locação na sua cidade.')
     : (catalog ? 'Compare imóveis à venda por cidade, bairro, dormitórios e preço. Veja as fotos e consulte as condições de compra.' : 'Encontre casas e apartamentos à venda no Acha Seu Imóvel. Explore fotos e vídeos, compare preços e fale com a equipe sobre a compra.');
-  const cover = p?.images[0] || published[0]?.images[0] || '/marcas/' + brand + '/logo-azul.png';
+  const cover = listingImages(brand, (p ?? published[0])?.images)[0];
   const image = new URL(cover, origin).href;
   const index = home || catalog || !!p;
   const schema = {

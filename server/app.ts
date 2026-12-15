@@ -1,4 +1,4 @@
-import { rentalListing } from '../src/rentals';
+import { contactPath, publicListing, publicPrice } from '../src/listing';
 import { rentalMessage } from './rental-lead';
 import { initialProperties, defaultSettings } from './catalog';
 import { InputError, cleanText, isBrand, validateProperty, validateSettings } from './validation';
@@ -108,7 +108,7 @@ export async function handleApi(req: Request, env: Env, ctx: Context): Promise<R
       const b = url.searchParams.get('brand') || 'acha'; if (!isBrand(b)) throw new InputError('Site inválido.');
       const { results } = await db.prepare("SELECT * FROM properties WHERE status='published' ORDER BY CASE json_extract(data, '$.type') WHEN 'casa' THEN 0 ELSE 1 END, id").all<Row>();
       const saved = await db.prepare('SELECT value FROM settings WHERE key=?').bind(`brand:${b}`).first<{ value: string }>();
-      return json({ properties: results.map(hydrate).filter(p => p.brands.includes(b)).map(p => b === 'construalv' ? rentalListing(p) : p), settings: saved ? JSON.parse(saved.value) : defaultSettings(b) });
+      return json({ properties: results.map(hydrate).filter(p => p.brands.includes(b)).map(p => publicListing(b, p)), settings: saved ? JSON.parse(saved.value) : defaultSettings(b) });
     }
     if (path === '/api/admin/session' && req.method === 'GET') {
       const passwordUser = await passwordIdentity(req, db, env);
@@ -176,9 +176,9 @@ export async function handleApi(req: Request, env: Env, ctx: Context): Promise<R
         const catalog = property ? [property] : (await db.prepare("SELECT * FROM properties WHERE status='published'").all<Row>()).results.map(hydrate);
         const routed = rentalMessage({ ...v, message: '' }, catalog);
         if (routed && !message.startsWith(routed)) crmMessage = rentalMessage(v, catalog) || message;
-        if (property) property = rentalListing(property);
       }
-      const payload: Record<string, unknown> = { external_id: id, name, phone, ...(email ? { email } : {}), site_origem: v.brand === 'acha' ? 'acha-seu-imovel' : 'construalv', pagina_url: publicSiteOrigin(url, env.PUBLIC_SITE_ORIGIN) + (v.brand === 'acha' ? '/' : '/construalv') + (property ? `/imovel/${property.id}` : ''), tipo_interesse: ['visita', 'informacoes'].includes(v.interest) ? v.interest : 'informacoes', mensagem: crmMessage, privacidade_aceita: true, ...(property ? { imovel_id: property.id, imovel_titulo: property.title, ...(property.priceVisibility === 'show' ? { imovel_preco_centavos: property.priceCents } : {}) } : {}) };
+      if (property) property = publicPrice(v.brand, property);
+      const payload: Record<string, unknown> = { external_id: id, name, phone, ...(email ? { email } : {}), site_origem: v.brand === 'acha' ? 'acha-seu-imovel' : 'construalv', pagina_url: publicSiteOrigin(url, env.PUBLIC_SITE_ORIGIN) + contactPath(v.brand, property?.id), tipo_interesse: ['visita', 'informacoes'].includes(v.interest) ? v.interest : 'informacoes', mensagem: crmMessage, privacidade_aceita: true, ...(property ? { imovel_id: property.id, imovel_titulo: property.title, ...(property.priceVisibility === 'show' ? { imovel_preco_centavos: property.priceCents } : {}) } : {}) };
       for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) { const value = v.utm?.[key]; if (typeof value === 'string') payload[key] = value.slice(0, 250); }
       const result = await db.prepare("INSERT OR IGNORE INTO leads (id,brand,property_id,payload,status,attempts,created_at) VALUES (?,?,?,?,'pending',0,?)").bind(id, v.brand, property?.id || null, JSON.stringify(payload), new Date().toISOString()).run();
       if (result.meta.changes && crmConfig(env, v.brand).url && crmConfig(env, v.brand).secret) ctx.waitUntil(sendLead(db, env, id).catch(() => {}));

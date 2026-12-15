@@ -29,6 +29,7 @@ import {
   ArrowDown,
   CalendarDays,
 } from 'lucide-react';
+import { validMedia } from './listing';
 import { api, amountToCents, money } from './api';
 import type { Brand, BrandSettings, Lead, Property, Session } from './types';
 import type { PageViews } from './library';
@@ -641,6 +642,11 @@ function PropertyEditor({
     [error, setError] = useState('');
   const change = (key: keyof Property, value: any) => setP((current) => ({ ...current, [key]: value }));
   function addPhoto(url: string) {
+    if (!validMedia(url)) {
+      setError('Confira o link da foto. Use um endereço HTTPS completo ou um arquivo em /assets/.');
+      return;
+    }
+    setError('');
     if (selected !== null) setImages((old) => old.map((item, i) => (i === selected ? url : item)));
     else setImages((old) => [...old, url]);
     setPhoto('');
@@ -658,6 +664,8 @@ function PropertyEditor({
     setBusy(true);
     try {
       if (!images.length) throw new Error('Adicione pelo menos uma foto.');
+      const badPhoto = images.findIndex(url => !validMedia(url));
+      if (badPhoto !== -1) throw new Error(`Confira o link da foto ${badPhoto + 1}. Use um endereço HTTPS completo ou um arquivo em /assets/.`);
       if (photo) throw new Error('Adicione o link de foto ou limpe o campo.');
       const cents = p.priceVisibility === 'show' ? amountToCents(price) : p.priceCents;
       await onSave({

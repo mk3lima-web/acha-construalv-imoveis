@@ -1,5 +1,6 @@
+import { brandRoot, propertyUrl, publicListing } from './listing';
 import { metadata, updateHead } from './seo';
-import { rentalCities, rentalDescription, rentalListing, rentalPrice } from './rentals';
+import { rentalCities, rentalDescription, rentalPrice } from './rentals';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Bath, BedDouble, Check, Heart, LayoutGrid, List, MapPin, Maximize2, Menu, Play, Search, SlidersHorizontal, X } from 'lucide-react';
 import { api, money } from './api';
@@ -22,8 +23,7 @@ import { useSiteAnimations, useCatalogAnimations, useSiteInteractions } from './
 
 const scrollBehavior = (): ScrollBehavior => document.documentElement.dataset.motion === 'off' || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
-export const brandRoot = (brand: Brand) => brand === 'acha' ? '' : '/construalv';
-export const propertyUrl = (brand: Brand, id: string) => `${brandRoot(brand)}/imovel/${id}`;
+export { brandRoot, propertyUrl } from './listing';
 function usePath() {
   const [path, setPath] = useState(() => ({ pathname: location.pathname, search: location.search }));
   useEffect(() => {
@@ -143,7 +143,8 @@ export function App() {
     api<{ properties: Property[]; settings: BrandSettings }>(`/api/catalog?brand=${brand}`, { signal: controller.signal })
       .then(data => {
         if (controller.signal.aborted) return;
-        setProperties(renting ? data.properties.map(rentalListing) : data.properties);
+        if (!Array.isArray(data?.properties) || !data.settings) throw new Error('Não foi possível carregar o catálogo. Tente novamente.');
+        setProperties(data.properties.map(item => publicListing(brand, item)));
         setSettings(data.settings);
       })
       .catch(error => { if (!controller.signal.aborted) setLoadError(error.message); })
