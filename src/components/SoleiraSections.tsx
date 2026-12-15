@@ -1,20 +1,51 @@
-import { useRef, useState, type MouseEvent } from 'react';
-import { ArrowUpRight, Check, Heart, Home, Play } from 'lucide-react';
+import { Suspense, useId, useRef, useState, type MouseEvent } from 'react';
+import { ArrowUpRight, BedDouble, Heart, Home, LayoutGrid, MapPin, Maximize2, Play, Plus } from 'lucide-react';
+import * as Tabs from '@radix-ui/react-tabs';
 import { gsap } from 'gsap';
 import { useGSAP } from '@gsap/react';
 import type { Brand, Property } from '../types';
 import { catalogUrl, emptyCatalogFilters, matchesCatalog } from '../catalogFilters';
+import { GalleryCarousel } from './Media';
+import FloatingDotsCta from '@/components/ui/floating-dots-cta';
 
 gsap.registerPlugin(useGSAP);
-const smooth = () => document.documentElement.dataset.motion === 'off' ? 'auto' : 'smooth';
 
-export function SoleiraSections({ brand, properties, onChoose, onNavigate }: { brand: Brand; properties: Property[]; onChoose: (type: string, lifestyle: string) => void; onNavigate: (href: string) => void }) {
+// Only use the extra editorial shots with the original, unedited listing.
+const originals = ['hero', 'pool', 'bedroom', 'living'].map(name => `/assets/casa-teresopolis-${name}.webp`);
+const rooms = {
+  sala: ['/assets/teresopolis-living-fireplace.webp', 'Sala'],
+  gourmet: ['/assets/teresopolis-gourmet-window.webp', 'Churrasqueira'],
+  piscina: ['/assets/teresopolis-pool-garden.webp', 'Piscina'],
+  fachada: [originals[0], 'Fachada'],
+  jardim: ['/assets/teresopolis-rear-architecture.webp', 'Jardim'],
+  quarto: [originals[2], 'Quarto'],
+};
+
+function tour(property: Property, renting: boolean) {
+  const { sala, gourmet, piscina, fachada, jardim, quarto } = rooms;
+  const original = property.id === 'casa-teresopolis' && property.images.length === originals.length
+    && property.images.every((src, i) => src === originals[i]);
+  if (!original) return property.images.map((src, i) => [src, `Ambiente ${i + 1}`]);
+  return renting ? [gourmet, jardim, sala, piscina, fachada, quarto] : [sala, gourmet, piscina, fachada, jardim, quarto];
+}
+
+type SectionsProps = {
+  brand: Brand;
+  properties: Property[];
+  featured?: Property;
+  motion: boolean;
+  onGallery: (value: { property: Property; index: number }) => void;
+  onChoose: (type: string, lifestyle: string) => void;
+  onNavigate: (href: string) => void;
+};
+
+export function SoleiraSections({ brand, properties, featured, motion, onGallery, onChoose, onNavigate }: SectionsProps) {
   const renting = brand === 'construalv';
-  const base = brand === 'construalv' ? '/construalv' : '';
-  const featured = properties.find(property => property.id === 'casa-teresopolis') || properties[0];
-  const curated = featured?.id === 'casa-teresopolis' && featured.images[0] === '/assets/casa-teresopolis-hero.webp';
-  const mainPhoto = curated ? '/assets/teresopolis-living-fireplace.webp' : featured?.images[0];
-  const detailPhoto = curated ? '/assets/teresopolis-gourmet-window.webp' : featured?.images[1];
+  const base = renting ? '/construalv' : '';
+  const photos = featured ? tour(featured, renting) : [];
+  const images = photos.map(([src]) => src);
+  const gallery = featured && images.length ? { ...featured, images } : null;
+  const listing = featured ? `${base}/imovel/${featured.id}` : '';
   const categories = [
     { title: 'Casas', copy: renting ? 'Casas para alugar.' : 'Casas à venda.', type: 'casa', lifestyle: '' },
     { title: 'Apartamentos', copy: renting ? 'Apartamentos para alugar.' : 'Apartamentos à venda.', type: 'apartamento', lifestyle: '' },
@@ -27,9 +58,45 @@ export function SoleiraSections({ brand, properties, onChoose, onNavigate }: { b
   };
   return <>
     <section id="sobre" className="soleira-about section-shell">
-      <div className={`about-layout ${featured ? 'has-media' : ''}`}>
-        <div className="about-copy"><span className="section-label">{renting ? 'Locação residencial' : 'Imóveis à venda'}</span><h2>{renting ? <>O que importa<br /><em>no seu aluguel?</em></> : <>Antes de comprar,<br /><em>conheça cada espaço.</em></>}</h2><p>{renting ? 'Um quarto para trabalhar, uma varanda ou um quintal para as crianças? Compare as plantas e os espaços. Antes de decidir, consulte o custo mensal com aluguel, condomínio e IPTU.' : 'A luz que entra. O espaço para receber. A rotina que você quer ter. Conheça os ambientes por fotos e vídeos, compare os detalhes e salve seus favoritos.'}</p><a className="button primary" href={catalogUrl(brand)} onClick={event => open(event, catalogUrl(brand))}>{renting ? 'Ver imóveis para alugar' : 'Ver imóveis à venda'} <ArrowUpRight size={19} /></a></div>
-        {featured && <a className="about-editorial" href={`${base}/imovel/${featured.id}`} onClick={event => open(event, `${base}/imovel/${featured.id}`)} aria-label={`Conhecer os ambientes de ${featured.title}`}><span className="about-main-frame"><img className="about-main-photo" src={mainPhoto} alt={`Ambiente de ${featured.title}`} loading="lazy" width="1100" height="1200" /></span>{detailPhoto && <img className="about-detail-photo" src={detailPhoto} alt={`Outro ambiente de ${featured.title}`} loading="lazy" width="600" height="700" />}<span className="about-photo-caption"><span>{featured.title}<small>{featured.city || 'Conheça os ambientes'}</small></span><ArrowUpRight size={21} /></span></a>}
+      <div className={`discovery ${renting ? 'discovery-rent' : 'discovery-sale'}`}>
+        <div className="discovery-intro">
+          <span className="section-label">{renting ? 'Imóvel para alugar' : 'Um olhar por dentro'}</span>
+          <h2>{renting
+            ? featured?.title || <>Encontre seu <em>próximo lar.</em></>
+            : <>Antes de comprar,<br /><em>explore cada espaço.</em></>}</h2>
+          {!renting && <p>Compare os ambientes e veja como os espaços se encaixam na sua rotina.</p>}
+          {featured && <div className="discovery-facts">
+            {featured.bedrooms > 0 && <span><BedDouble />{featured.bedrooms} {featured.bedrooms === 1 ? 'dormitório' : 'dormitórios'}</span>}
+            {featured.area > 0 && <span><Maximize2 />{featured.area.toLocaleString('pt-BR')} m²</span>}
+            {featured.city && <span><MapPin />{featured.city}</span>}
+          </div>}
+        </div>
+        {gallery && <div className="discovery-photos">
+          {renting ? (
+            <div className="room-mosaic" data-count={Math.min(3, images.length)}>
+              {photos.slice(0, 3).map(([src, label], index) =>
+                <button key={src} type="button" aria-label={`Ampliar ${label} de ${gallery.title}`}
+                  onClick={() => onGallery({ property: gallery, index })}>
+                  <img src={src} alt="" loading="lazy" />
+                  <span className="discovery-chip">{index === 2 ? <><LayoutGrid size={16} />{images.length} fotos</> : label}</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <Suspense fallback={<div className="gallery-image"><img src={images[0]} alt={gallery.title} loading="lazy" /></div>}>
+              <GalleryCarousel key={images.join('|')} property={gallery} motion={motion}
+                preview={{ labels: photos.map(([, label]) => label), expand: index => onGallery({ property: gallery, index }) }} />
+            </Suspense>
+          )}
+        </div>}
+        <div className="discovery-actions">
+          {renting && <p>Confira o aluguel, os encargos e a data de entrada.</p>}
+          <FloatingDotsCta href={catalogUrl(brand)} onClick={(event: MouseEvent<HTMLAnchorElement>) => open(event, catalogUrl(brand))}
+            label={renting ? 'Ver aluguéis' : 'Ver imóveis à venda'} />
+          {featured && <a className="discovery-detail" href={listing} onClick={event => open(event, listing)}>
+            {!renting && <strong>{featured.title}</strong>}<span>Ver imóvel <ArrowUpRight size={18} /></span>
+          </a>}
+        </div>
       </div>
       <div className="soleira-proof">{[
         { icon: Home, title: renting ? 'Escolha onde alugar' : 'Encontre seu espaço', copy: renting ? 'Consulte os aluguéis.' : 'Explore o catálogo.', href: catalogUrl(brand) },
@@ -55,33 +122,86 @@ export function SoleiraSections({ brand, properties, onChoose, onNavigate }: { b
   </>;
 }
 
-export function SoleiraServices({ renting, property, onContact, onVideo, motion = true }: { renting: boolean; property: Property; onContact: () => void; onVideo: () => void; motion?: boolean }) {
+type ServicesProps = {
+  renting: boolean;
+  property: Property;
+  onContact: () => void;
+  onVideo: () => void;
+  motion: boolean;
+};
+
+export function SoleiraServices({ renting, property, onContact, onVideo, motion }: ServicesProps) {
   const [selected, setSelected] = useState(0);
-  const scope = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(true);
+  const id = useId();
+  const scope = useRef<HTMLElement>(null);
+  const photos = tour(property, renting);
+  const localTeam = property.city ? `a equipe de ${property.city}` : 'a equipe local';
   const steps = renting ? [
-    { tab: 'Explorar', title: 'Escolha o bairro e o orçamento.', copy: 'Compare os imóveis para alugar e reserve uma parte do orçamento para os encargos mensais.', tags: ['Localização', 'Aluguel mensal', 'Número de quartos'], action: 'Ver aluguéis', image: property.images[0] },
-    { tab: 'Conhecer', title: 'Conheça o imóvel antes da visita.', copy: 'Confira a distribuição dos quartos e as áreas comuns. Fale com a equipe sobre as regras do condomínio.', tags: ['Vídeo do imóvel', 'Fotos', 'Visita a combinar'], action: property.video ? 'Assistir ao vídeo' : 'Consultar aluguel', image: property.images[1] || property.images[0] },
-    { tab: 'Conversar', title: 'Confirme as condições do aluguel.', copy: 'Pergunte à equipe local sobre o prazo do contrato, as garantias aceitas e a data prevista para a mudança.', tags: ['Garantias', 'Documentos', 'Prazo de locação'], action: 'Falar com a equipe', image: property.images[2] || property.images[0] },
+    { title: 'Quanto vou pagar por mês?', copy: 'Some aluguel, condomínio e IPTU. Confirme com a equipe quais despesas estão incluídas no valor anunciado.', photo: 2 },
+    { title: 'O espaço atende à minha rotina?', copy: 'Veja onde cabem os móveis e confira as áreas de uso comum. Se tiver pets, pergunte sobre as regras da locação.', photo: 3 },
+    { title: 'Quando posso me mudar?', copy: `Consulte ${localTeam} sobre a data de entrada, as garantias aceitas e o prazo do contrato para o imóvel ${property.title}.`, photo: 4 },
   ] : [
-    { tab: 'Explorar', title: 'Compare os imóveis à venda.', copy: 'Compare as características, veja as fotos e salve os imóveis que você quer conhecer melhor.', tags: ['Busca por localização', 'Filtros do catálogo', 'Seleção de favoritos'], action: 'Explorar imóveis', image: property.images[0] },
-    { tab: 'Conhecer', title: 'Entre nos ambientes, de onde estiver.', copy: 'Assista ao vídeo do imóvel e percorra a galeria para observar os espaços antes de conversar sobre uma visita.', tags: ['Vídeos reais', 'Galeria de fotos', 'Detalhes dos ambientes'], action: property.video ? 'Assistir ao vídeo' : 'Conversar sobre o imóvel', image: property.images[1] || property.images[0] },
-    { tab: 'Conversar', title: 'O próximo passo começa com uma conversa.', copy: 'Consulte o preço de venda e os documentos do imóvel. Se quiser fazer uma proposta, converse com a equipe.', tags: ['Contato com a equipe', 'Informações do imóvel', 'Solicitação de visita'], action: 'Falar com a equipe', image: property.images[2] || property.images[0] },
+    { title: 'O que cabe no seu orçamento?', copy: 'Compare metragem, bairro e preço de venda. Guarde os imóveis que quer rever nos favoritos.', photo: 3 },
+    { title: 'Como é o imóvel por dentro?', copy: 'Observe a luz na sala, o espaço dos quartos e a circulação entre os ambientes. Leve as dúvidas para a visita.', photo: 0 },
+    { title: 'Como fazer uma proposta?', copy: `Confirme o preço e a documentação com ${localTeam} antes de enviar sua proposta para o imóvel ${property.title}.`, photo: 4 },
   ];
+  const current = steps[selected];
+  const image = photos[current.photo] || photos[selected] || photos[0];
+  const labels = ['Explorar', 'Conhecer', 'Conversar'];
+  const showVideo = selected === 1 && !!property.video;
+  const action = selected === 0 ? (renting ? 'Ver aluguéis' : 'Ver imóveis à venda')
+    : showVideo ? 'Assistir ao vídeo' : renting ? 'Consultar disponibilidade' : 'Falar com a equipe';
+
   useGSAP(() => {
     if (!motion) return;
     const media = gsap.matchMedia();
     media.add('(prefers-reduced-motion: no-preference)', () => {
-      gsap.from('.space-board-photo > img', { opacity: 0, scale: 1.06, duration: .7, ease: 'soleira-out', clearProps: 'transform,opacity' });
-      gsap.from('.soleira-service-copy > *', { opacity: 0, y: 18, duration: .5, stagger: .05, ease: 'soleira-out', clearProps: 'transform,opacity' });
+      if (image) gsap.from('.guide-photo img', { opacity: .55, scale: 1.05, duration: .65, ease: 'soleira-out', clearProps: 'transform,opacity' });
     });
     return () => media.revert();
-  }, { scope, dependencies: [selected, motion], revertOnUpdate: true });
-  const current = steps[selected];
-  return <section id="servicos" className="soleira-services section-shell">
-    <div className="soleira-service-heading"><span className="section-label">Como podemos ajudar</span><h2>{renting ? <>Como alugar<br /><em>com a Construalv.</em></> : <>Da busca<br /><em>à proposta de compra.</em></>}</h2></div>
-    <div className="soleira-service-layout" ref={scope}>
-      <div className="space-board-photo"><img key={current.image} src={current.image} alt={`Ambiente de ${property.title}`} loading="lazy" width="1000" height="1200" /><div className="soleira-service-switch" role="group" aria-label="Etapas para conhecer seu imóvel">{steps.map((step, index) => <button key={step.tab} type="button" aria-pressed={selected === index} onClick={() => setSelected(index)}>{step.tab}</button>)}</div></div>
-      <div className="soleira-service-copy"><span className="soleira-step-count">0{selected + 1} / 03</span><h3>{current.title}</h3><p>{current.copy}</p><ul>{current.tags.map(tag => <li key={tag}><Check size={17} />{tag}</li>)}</ul><button className="button primary" onClick={() => { if (selected === 0) document.querySelector('#imoveis')?.scrollIntoView({ behavior: smooth() }); else if (selected === 1 && property.video) onVideo(); else onContact(); }}>{current.action}<ArrowUpRight size={19} /></button></div>
+  }, { scope, dependencies: [motion, image?.[0]], revertOnUpdate: true });
+
+  const answer = <div className="guide-answer">
+    {!renting && <h3>{current.title}</h3>}
+    <p>{current.copy}</p>
+    <FloatingDotsCta label={action} onClick={() => {
+      if (selected === 0) document.getElementById('imoveis')?.scrollIntoView({ behavior: motion ? 'smooth' : 'auto' });
+      else if (showVideo) onVideo();
+      else onContact();
+    }} />
+  </div>;
+
+  return <section ref={scope} id="servicos" className={`property-guide section-shell ${renting ? 'guide-rent' : 'guide-sale'}`}>
+    <div className="guide-title">
+      <span className="section-label">{renting ? 'Antes de alugar' : 'Como podemos ajudar'}</span>
+      <h2>{renting ? <>Dúvidas sobre<br /><em>o aluguel?</em></> : <>Da busca<br /><em>à proposta de compra.</em></>}</h2>
     </div>
+    {image && <div className="guide-photo">
+      <img key={image[0]} src={image[0]} alt={`${image[1]} de ${property.title}`} loading="lazy" />
+      {!renting && <span className="discovery-chip">0{selected + 1} / 03</span>}
+    </div>}
+    {renting ? (
+      <div className="guide-questions">
+        {steps.map(({ title }, i) => {
+          const active = selected === i && expanded;
+          const panel = `${id}-answer-${i}`;
+          return <div className="guide-question" key={title}>
+            <h3><button type="button" aria-expanded={active} aria-controls={panel}
+              onClick={() => { setSelected(i); setExpanded(!active); }}>
+              <small aria-hidden="true">0{i + 1}</small>{title}<Plus size={20} aria-hidden="true" />
+            </button></h3>
+            <div id={panel} hidden={!active}>{active && answer}</div>
+          </div>;
+        })}
+      </div>
+    ) : (
+      <Tabs.Root className="guide-tabs" value={String(selected)} onValueChange={value => setSelected(Number(value))}>
+        <Tabs.List aria-label="Etapas da compra">
+          {labels.map((label, i) => <Tabs.Trigger key={label} value={String(i)}>{label}</Tabs.Trigger>)}
+        </Tabs.List>
+        {labels.map((label, i) => <Tabs.Content key={label} value={String(i)}>{selected === i && answer}</Tabs.Content>)}
+      </Tabs.Root>
+    )}
   </section>;
 }

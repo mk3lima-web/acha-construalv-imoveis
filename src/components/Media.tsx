@@ -39,7 +39,7 @@ export function VideoModal({ property, onClose }: { property: Property; onClose:
     </Modal>
   );
 }
-const GalleryCarousel = lazy(() => import('./GalleryCarousel'));
+export const GalleryCarousel = lazy(() => import('./GalleryCarousel'));
 export function Gallery({
   property,
   start = 0,

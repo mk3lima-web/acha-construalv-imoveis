@@ -53,10 +53,9 @@ export function useSiteAnimations(scope: Scope, { enabled, ready, route, framedI
       select('.space-board-grid > a, .video-card').forEach((element: Element, index: number) => {
         gsap.from(element, { opacity: 0, y: 32, duration: .95, delay: (index % 3) * .07, ease: 'architectural-out', scrollTrigger: { trigger: element, start: 'top 94%', once: true } });
       });
-      const editorial = root.querySelector('.space-board-photo');
-      if (editorial) {
-        gsap.from(editorial, { opacity: 0, y: 32, duration: .95, ease: 'soleira-out', scrollTrigger: { trigger: editorial, start: 'top 94%', once: true } });
-      }
+      select('.discovery-photos, .guide-photo').forEach((editorial: Element) => {
+        gsap.from(editorial, { opacity: 0, y: 18, duration: .75, ease: 'soleira-out', clearProps: 'transform,opacity', scrollTrigger: { trigger: editorial, start: 'top 96%', once: true } });
+      });
       const closingPhoto = root.querySelector('.closing-image img');
       if (closingPhoto) gsap.from(closingPhoto, { scale: 1.08, duration: 1.7, ease: 'power2.out', scrollTrigger: { trigger: closingPhoto, start: 'top 94%', once: true } });
 
@@ -113,8 +112,8 @@ export function useSiteInteractions(scope: Scope, { enabled, ready, route, catal
       if (!contextSafe) return;
       const safe = (callback: EventListener) => contextSafe(callback) as EventListener;
       const cleanups: Array<() => void> = [];
-      root.querySelectorAll<HTMLElement>('.space-board-grid > a, .video-card, .property-photo-wrap, .about-editorial').forEach(element => {
-        const arrow = element.querySelector('.space-board-arrow, .video-play, .category-open-icon, .about-photo-caption > svg');
+      root.querySelectorAll<HTMLElement>('.space-board-grid > a, .video-card, .property-photo-wrap').forEach(element => {
+        const arrow = element.querySelector('.space-board-arrow, .video-play, .category-open-icon');
         const image = element.matches('.soleira-category') ? null : element.querySelector('img');
         const title = element.matches('.soleira-category') ? null : element.querySelector('strong');
         const enter = safe(() => {

@@ -74,3 +74,11 @@ GSAP/ScrollTrigger e `@gsap/react` substituem a engine anterior. Os hooks em `sr
 ## Hospedagem na Vercel
 
 A configuração em `vercel.json` publica as duas marcas e os ativos com `npm run build:vercel`. A API pública da Vercel se conecta ao backend persistente existente; o painel em `/admin` usa login próprio e a API valida a sessão no servidor. Configuração, variáveis e limites dessa separação estão em [DEPLOYMENT.md](DEPLOYMENT.md). Nenhum token do backend deve ser exposto em variáveis `VITE_`.
+
+## Componentes compartilhados
+
+O projeto usa React com Vite, TypeScript, Tailwind CSS 4 e o padrão de pastas do shadcn. Rode `npm ci` para instalar as versões registradas. Confira a configuração com `npx shadcn@latest info --json`. Para importar um novo componente, use por exemplo `npx shadcn@latest add tooltip` e revise os arquivos gerados.
+
+O alias `@` aponta para `src`. A pasta `src/components/ui` é o destino de `@/components/ui` no arquivo `components.json` e concentra os controles que as duas marcas compartilham. Assim, um ajuste de acessibilidade ou animação atende às duas páginas. As seções de negócio ficam em `src/components`. O botão `FloatingDotsCta` aceita `href` para navegação ou as propriedades de um botão para executar ações. Há um exemplo de uso em `src/components/ui/demo.tsx`.
+
+O plugin `@tailwindcss/vite` processa `src/index.css`, que inclui o tema, as utilidades e `tw-animate-css`. A geração de utilidades fica limitada à pasta de UI e preserva a base CSS existente em `src/styles.css` e `src/soleira.css`. O painel carrega seus estilos separadamente.

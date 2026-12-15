@@ -491,13 +491,42 @@ test('Soleira keeps the source section sequence and connects categories, service
     assert.equal(win.location.pathname, '/construalv/imoveis');
     assert.equal(new URLSearchParams(win.location.search).get('tipo'), 'apartamento');
     await act(async () => app.container.querySelector<HTMLAnchorElement>('.catalog-back')!.click());
-    const contactStep = Array.from(app.container.querySelectorAll<HTMLButtonElement>('.soleira-service-switch button')).find(button => button.textContent === 'Conversar')!;
-    await act(async () => contactStep.click());
-    assert.equal(contactStep.getAttribute('aria-pressed'), 'true');
-    await act(async () => app.container.querySelector<HTMLButtonElement>('.soleira-service-copy .button')!.click());
-    assert.ok(win.document.querySelector('.contact-modal'));
+    const questions = app.container.querySelectorAll<HTMLButtonElement>('.guide-question h3 button');
+    assert.equal(questions.length, 3);
+    assert.equal(questions[0].getAttribute('aria-expanded'), 'true');
+    await act(async () => questions[2].click());
+    assert.equal(questions[0].getAttribute('aria-expanded'), 'false');
+    assert.equal(questions[2].getAttribute('aria-expanded'), 'true');
+    await act(async () => app.container.querySelector<HTMLButtonElement>('.guide-answer .fdc-button')!.click());
+    assert.equal(win.document.querySelector('.contact-modal .contact-property strong')?.textContent, 'Casa Teresópolis');
     assert.ok(app.container.querySelector('#contato .contact-form'));
   } finally { await app.close(); }
+});
+
+test('Featured tours and calls to action keep the correct brand, listing and accessible controls', async () => {
+  for (const base of ['', '/construalv']) {
+    const app = await mount(base || '/');
+    try {
+      const root = app.container;
+      assert.equal(root.querySelector('#sobre .fdc-button')?.getAttribute('href'), base + '/imoveis');
+      assert.equal(root.querySelector('#sobre .discovery-detail')?.getAttribute('href'), base + '/imovel/casa-teresopolis');
+      for (const section of ['sobre', 'servicos']) {
+        assert.equal(root.querySelectorAll(`#${section} .fdc-point`).length, 10);
+        assert.equal(root.querySelectorAll(`#${section} .button.primary`).length, 0);
+      }
+      if (base) {
+        assert.equal(root.querySelectorAll('.room-mosaic button').length, 3);
+        await act(async () => root.querySelector<HTMLButtonElement>('.room-mosaic button')!.click());
+        assert.ok(win.document.querySelector('.gallery-modal'));
+      } else {
+        const tabs = root.querySelectorAll<HTMLButtonElement>('.guide-tabs [role="tab"]');
+        assert.equal(tabs.length, 3);
+        await act(async () => tabs[2].dispatchEvent(new win.MouseEvent('mousedown', { bubbles: true, button: 0 })));
+        assert.equal(tabs[2].getAttribute('aria-selected'), 'true');
+        assert.match(root.querySelector('.guide-answer')!.textContent!, /proposta/);
+      }
+    } finally { await app.close(); }
+  }
 });
 
 test('Inline contact preserves attribution and retry identity, and confirms only after a successful response', async () => {
