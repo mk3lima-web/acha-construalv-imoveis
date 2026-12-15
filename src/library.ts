@@ -7,6 +7,23 @@ export function trackSource(raw: string) {
   try {
     const url = new URL(raw.trim());
     if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+    if (['soundcloud.com', 'www.soundcloud.com', 'm.soundcloud.com'].includes(url.hostname)) {
+      const path = url.pathname.replace(/\/$/, '');
+      if (
+        !/^\/[a-z0-9_-]+\/[a-z0-9_-]+$/i.test(path) ||
+        /^\/(?:sets|discover|you|search|charts)\//i.test(path) ||
+        /\/(?:tracks|sets|likes|reposts|following|followers)$/i.test(path)
+      )
+        return null;
+      const permalink = 'https://soundcloud.com' + path;
+      return {
+        kind: 'SoundCloud' as const,
+        src:
+          'https://w.soundcloud.com/player/?url=' +
+          encodeURIComponent(permalink) +
+          '&auto_play=false&show_comments=false&show_reposts=false&show_teaser=false&color=%232449ae',
+      };
+    }
     const spotify =
       url.hostname === 'open.spotify.com' &&
       url.pathname.match(/^\/(?:intl-[a-z-]+\/)?(track|album|playlist)\/([a-zA-Z0-9]{10,40})\/?$/);

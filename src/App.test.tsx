@@ -1168,3 +1168,46 @@ test('Optional clips never mount video or enter the audio queue, even on a legac
     await act(async () => root.unmount());
   }
 });
+
+test('SoundCloud playback uses the reported duration and moves on only at FINISH', async () => {
+  const { MusicPlayer } = await import('./components/Media');
+  const original = globalThis.fetch;
+  const container = win.document.createElement('div');
+  const root = createRoot(container);
+  const handlers = new Map<string, (data?: { currentPosition: number }) => void>();
+  const widget = {
+    bind: (name: string, callback: () => void) => handlers.set(name, callback),
+    unbind: (name: string) => handlers.delete(name),
+    play: () => handlers.get('play')!(),
+    pause: () => handlers.get('pause')!(),
+    getDuration: (send: (value: number) => void) => send(230472),
+  };
+  const Events = { READY: 'ready', PLAY: 'play', PAUSE: 'pause', FINISH: 'finish', PLAY_PROGRESS: 'progress', ERROR: 'error' };
+  try {
+    Object.assign(win, { SC: { Widget: Object.assign(() => widget, { Events }) } });
+    globalThis.fetch = async () => Response.json({
+      enabled: true, version: 1,
+      tracks: [{ title: 'First', url: 'https://soundcloud.com/artist/first' },
+               { title: 'Next', url: 'https://example.org/next.mp3' }],
+    });
+    await act(async () => { root.render(<MusicPlayer settings={defaultSettings('acha')} />); });
+    await act(async () => container.querySelector<HTMLButtonElement>('.music-trigger')!.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('.music-list button')!.click());
+    await act(async () => { handlers.get('ready')!(); });
+    const frame = container.querySelector('iframe');
+    assert.ok(frame?.src.startsWith('https://w.soundcloud.com/player/'));
+    const slider = container.querySelector<HTMLInputElement>('.song-timeline input')!;
+    assert.equal(Number(slider.max), 230.472);
+    await act(async () => { handlers.get('progress')!({ currentPosition: 125000 }); });
+    assert.equal(slider.value, '125');
+    assert.equal(container.querySelector('iframe'), frame);
+    assert.ok(container.querySelector('.music-dock'));
+    await act(async () => { handlers.get('finish')!(); });
+    assert.equal(container.querySelector('audio')?.src, 'https://example.org/next.mp3');
+    assert.equal(handlers.size, 0);
+  } finally {
+    Reflect.deleteProperty(win, 'SC');
+    globalThis.fetch = original;
+    await act(async () => root.unmount());
+  }
+});

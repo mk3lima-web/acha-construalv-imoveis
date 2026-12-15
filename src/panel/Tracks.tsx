@@ -48,12 +48,14 @@ export function Tracks({ brand }: { brand: Brand }) {
     if (!item.url.trim() && item.videoUrl && trackSource(item.videoUrl)?.kind === 'YouTube')
       item = { ...item, url: item.videoUrl, videoUrl: undefined };
     if (!trackSource(item.url) || !item.title.trim())
-      return setError('Informe o título e um link de áudio, YouTube ou Spotify válido.');
+      return setError('Informe o título e um link de áudio, SoundCloud, YouTube ou Spotify válido.');
     if (
       item.videoUrl?.trim() &&
       (trackSource(item.videoUrl)?.kind !== 'YouTube' || trackSource(item.url)?.kind === 'YouTube')
     )
-      return setError('Use um link de áudio ou Spotify para ouvir e um link do YouTube para o clipe.');
+      return setError(
+        'Use um link de áudio, SoundCloud ou Spotify para ouvir e um link do YouTube para o clipe.',
+      );
     if (!validCover(item.cover?.trim() || '')) return setError('Use uma imagem com endereço HTTPS.');
     update({
       tracks:
@@ -221,7 +223,7 @@ export function Tracks({ brand }: { brand: Brand }) {
                 Sem capa, usamos a miniatura do clipe quando disponível.
               </small>
               <label className="form-label">
-                Link de áudio ou Spotify
+                Link de áudio, SoundCloud ou Spotify
                 <input
                   type="url"
                   className="form-control mt-1"
@@ -232,8 +234,9 @@ export function Tracks({ brand }: { brand: Brand }) {
                 />
               </label>
               <small className="text-secondary">
-                Para ouvir a faixa inteira sem vídeo, envie um áudio autorizado. O Spotify pode tocar apenas
-                uma prévia. Um link do YouTube sozinho só oferece o clipe.
+                Para tocar a faixa inteira, envie um arquivo autorizado ou cole o link público de uma faixa
+                completa do SoundCloud. O Spotify pode limitar a reprodução a uma prévia. O YouTube abre
+                apenas o clipe.
               </small>
               <label className="form-label">
                 Clipe do YouTube (opcional)

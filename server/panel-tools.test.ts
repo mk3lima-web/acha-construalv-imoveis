@@ -66,6 +66,23 @@ test('Music sources support direct audio and provider embeds with manual playbac
   ])
     assert.equal(trackSource(url), null);
 });
+test('SoundCloud accepts only public track paths and keeps the player URL on the official host', () => {
+  const source = trackSource('https://soundcloud.com/artist/song-name?si=abc&auto_play=true');
+  assert.equal(source?.kind, 'SoundCloud');
+  const url = new URL(source!.src);
+  assert.equal(url.origin, 'https://w.soundcloud.com');
+  assert.equal(url.searchParams.get('auto_play'), 'false');
+  assert.equal(url.searchParams.get('url'), 'https://soundcloud.com/artist/song-name');
+  for (const invalid of [
+    'https://soundcloud.com/artist',
+    'https://soundcloud.com/artist/sets/abc',
+    'https://soundcloud.com/artist/song/s-private',
+    'https://soundcloud.com.evil.example/artist/song',
+    'https://soundcloud.com/a/b%2Fc',
+  ]) {
+    assert.equal(trackSource(invalid), null);
+  }
+});
 test('Music edits validate capacity, preserve version and handle concurrent changes', async () => {
   const admin = { ...access, authorized: async () => true };
   const track = { title: ' Faixa ', url: 'https://example.com/song.mp3' };

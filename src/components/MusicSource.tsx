@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { trackSource } from '../library';
 
 type Source = Exclude<NonNullable<ReturnType<typeof trackSource>>, { kind: 'YouTube' }>;
-export type Controls = { play: () => void; pause: () => void };
+export type Controls = { play: () => void; pause: () => void; seek?: (seconds: number) => void };
 type Events = {
   start: boolean;
+  showProvider: boolean;
   controls: MutableRefObject<Controls | null>;
   playing: () => void;
   paused: () => void;
@@ -30,12 +31,40 @@ type SpotifyAPI = {
     done: (v: SpotifyPlayer) => void,
   ): void;
 };
+type CloudWidget = {
+  play(): void;
+  pause(): void;
+  seekTo(milliseconds: number): void;
+  getDuration(callback: (ms: number) => void): void;
+  bind(event: string, callback: (data: { currentPosition: number }) => void): void;
+  unbind(event: string): void;
+};
+type SoundCloud = {
+  Widget: {
+    (frame: HTMLIFrameElement): CloudWidget;
+    Events: Record<'READY' | 'PLAY' | 'PAUSE' | 'PLAY_PROGRESS' | 'ERROR' | 'FINISH', string>;
+  };
+};
 type MusicAPIs = Window & {
+  SC?: SoundCloud;
   onSpotifyIframeApiReady?: (api: SpotifyAPI) => void;
 };
 let spotify: Promise<SpotifyAPI> | undefined;
+let soundcloud: Promise<SoundCloud> | undefined;
+function loadSoundCloud() {
+  const global = window as MusicAPIs;
+  if (global.SC?.Widget) return Promise.resolve(global.SC);
+  return (soundcloud ??= loadApi<SoundCloud>('https://w.soundcloud.com/player/api.js', (ready, script) => {
+    script.onload = () => {
+      if (global.SC?.Widget) ready(global.SC);
+    };
+  }).catch((error) => {
+    soundcloud = undefined;
+    throw error;
+  }));
+}
 
-function loadApi<T>(src: string, install: (ready: (api: T) => void) => void) {
+function loadApi<T>(src: string, install: (ready: (api: T) => void, script: HTMLScriptElement) => void) {
   return new Promise<T>((resolve, reject) => {
     const script = document.createElement('script');
     const timer = window.setTimeout(() => {
@@ -45,7 +74,7 @@ function loadApi<T>(src: string, install: (ready: (api: T) => void) => void) {
     install((api) => {
       window.clearTimeout(timer);
       resolve(api);
-    });
+    }, script);
     script.async = true;
     script.src = src;
     script.onerror = () => {
@@ -124,6 +153,61 @@ export function MusicSource({ source, title, events }: { source: Source; title: 
       };
       if (requested) controls.current.play();
       cleanup = () => player.pause();
+    } else if (source.kind === 'SoundCloud') {
+      const frame = document.createElement('iframe');
+      frame.title = title + ' · SoundCloud';
+      frame.src = src;
+      frame.allow = 'autoplay; encrypted-media';
+      frame.loading = 'eager';
+      host.replaceChildren(frame);
+      const timeout = window.setTimeout(fail, 18000);
+      cleanup = () => window.clearTimeout(timeout);
+      loadSoundCloud()
+        .then((api) => {
+          if (!live) return;
+          const player = api.Widget(frame);
+          const events = api.Widget.Events;
+          const bound: string[] = [];
+          const listen = (event: string, handler: (data: { currentPosition: number }) => void) => {
+            player.bind(event, (data) => {
+              if (live) handler(data);
+            });
+            bound.push(event);
+          };
+          cleanup = () => {
+            window.clearTimeout(timeout);
+            bound.forEach((event) => player.unbind(event));
+          };
+          listen(events.PLAY, playing);
+          listen(events.PAUSE, paused);
+          listen(events.PLAY_PROGRESS, ({ currentPosition }) => {
+            if (Number.isFinite(currentPosition)) setPosition(currentPosition / 1000);
+          });
+          listen(events.FINISH, () => {
+            setPosition(0);
+            ended();
+          });
+          listen(events.ERROR, () => {
+            window.clearTimeout(timeout);
+            fail();
+          });
+          listen(events.READY, () => {
+            window.clearTimeout(timeout);
+            controls.current = {
+              play: () => player.play(),
+              pause: () => player.pause(),
+              seek: (seconds) => player.seekTo(seconds * 1000),
+            };
+            player.getDuration((ms) => {
+              if (live && Number.isFinite(ms)) setDuration(ms / 1000);
+            });
+            if (requested) player.play();
+          });
+        })
+        .catch(() => {
+          window.clearTimeout(timeout);
+          fail();
+        });
     } else {
       const target = document.createElement('div');
       host.replaceChildren(target);
@@ -163,13 +247,14 @@ export function MusicSource({ source, title, events }: { source: Source; title: 
             });
             player.addListener('playback_update', ({ data }) => {
               if (data.isBuffering) return;
-              if (!data.isPaused) playing();
-              else if (
+              // Spotify may report the final sample without flagging it as paused.
+              if (
                 data.duration > 0 &&
-                data.position >= data.duration - 250 &&
+                data.position >= data.duration &&
                 source.uri.startsWith('spotify:track:')
-              )
+              ) {
                 ended();
+              } else if (!data.isPaused) playing();
               else paused();
             });
           });
@@ -194,22 +279,30 @@ export function MusicSource({ source, title, events }: { source: Source; title: 
   }, [src]);
   const time = (seconds: number) =>
     Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
-  return source.kind === 'Áudio' ? (
+  return (
     <>
-      <audio
-        ref={audio}
-        src={src}
-        aria-label={title}
-        preload="none"
-        onTimeUpdate={(e) => setPosition(e.currentTarget.currentTime)}
-        onDurationChange={(e) =>
-          setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)
-        }
-        onPlaying={events.playing}
-        onPause={events.paused}
-        onEnded={events.ended}
-        onError={events.failed}
-      />
+      {source.kind === 'Áudio' ? (
+        <audio
+          ref={audio}
+          src={src}
+          aria-label={title}
+          preload="none"
+          onTimeUpdate={(e) => setPosition(e.currentTarget.currentTime)}
+          onDurationChange={(e) =>
+            setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)
+          }
+          onPlaying={events.playing}
+          onPause={events.paused}
+          onEnded={events.ended}
+          onError={events.failed}
+        />
+      ) : (
+        <div
+          ref={mount}
+          className={'music-embed ' + (source.kind === 'Spotify' ? 'spotify-source' : 'soundcloud-source')}
+          hidden={source.kind === 'SoundCloud' && !events.showProvider}
+        />
+      )}
       {duration > 0 && (
         <div className="song-timeline">
           <span>{time(position)}</span>
@@ -223,6 +316,7 @@ export function MusicSource({ source, title, events }: { source: Source; title: 
             aria-valuetext={time(position)}
             onChange={(e) => {
               if (audio.current) audio.current.currentTime = e.target.valueAsNumber;
+              else events.controls.current?.seek?.(e.target.valueAsNumber);
               setPosition(e.target.valueAsNumber);
             }}
           />
@@ -230,7 +324,5 @@ export function MusicSource({ source, title, events }: { source: Source; title: 
         </div>
       )}
     </>
-  ) : (
-    <div ref={mount} className="music-embed spotify-source" />
   );
 }

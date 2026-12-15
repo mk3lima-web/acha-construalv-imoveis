@@ -80,7 +80,7 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
   }
   const items = allTracks.filter((t) => {
     const kind = trackSource(t.url)?.kind;
-    return kind === 'Áudio' || kind === 'Spotify';
+    return kind === 'Áudio' || kind === 'Spotify' || kind === 'SoundCloud';
   });
   const links = allTracks.filter((t) => trackSource(t.url)?.kind === 'YouTube');
   const index = items[selection.index] ? selection.index : 0;
@@ -148,6 +148,15 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
         ? Math.max(0, active.offsetTop - (list.clientHeight - active.clientHeight) / 2)
         : 0;
   }, [expanded, index, search, position.edge]);
+  // Some mobile browsers require a second gesture in the embedded player.
+  useEffect(() => {
+    if (!pending || source?.kind !== 'SoundCloud') return;
+    const timer = window.setTimeout(() => {
+      setPending(false);
+      setError('Toque no botão de reprodução do SoundCloud para iniciar a faixa.');
+    }, 9000);
+    return () => window.clearTimeout(timer);
+  }, [pending, source?.kind, index]);
   if ((!source && !links.length) || source?.kind === 'YouTube') return null;
   function play() {
     if (!controls.current) {
@@ -345,7 +354,9 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
                     key={i}
                     aria-label={
                       single
-                        ? playing ? 'Pausar música' : 'Reproduzir música'
+                        ? playing
+                          ? 'Pausar música'
+                          : 'Reproduzir música'
                         : (i === index && playing ? 'Pausar ' : 'Ouvir ') +
                           track.title +
                           (track.artist ? ' · ' + track.artist : '')
@@ -409,6 +420,7 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
                 title={current.title}
                 events={{
                   controls,
+                  showProvider: !!error,
                   start: selection.start,
                   playing: onPlay,
                   paused: onPause,
@@ -429,16 +441,17 @@ export function MusicPlayer({ settings }: { settings: BrandSettings }) {
                   Carregando música…
                 </small>
               )}
-              {(canWatch || multiple || source.kind === 'Spotify') && (
+              {(canWatch || multiple || source.kind !== 'Áudio') && (
                 <div className="queue-bottom">
                   {canWatch && (
                     <a href={current.videoUrl} target="_blank" rel="noreferrer" onClick={beforeVideo}>
                       <Film size={15} /> Ver clipe <ArrowUpRight size={13} />
                     </a>
                   )}
-                  {source.kind === 'Spotify' ? (
+                  {source.kind !== 'Áudio' ? (
                     <a href={current.url} target="_blank" rel="noreferrer" onClick={beforeVideo}>
-                      Spotify <ArrowUpRight size={13} />
+                      {source.kind === 'Spotify' ? 'Spotify · prévia' : source.kind}{' '}
+                      <ArrowUpRight size={13} />
                     </a>
                   ) : (
                     !canWatch && (
