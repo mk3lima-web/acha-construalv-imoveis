@@ -10,12 +10,13 @@ create table imoveis_web.config (
   marca text primary key check (marca in ('acha','construalv')), dados jsonb not null
 );
 create table imoveis_web.conta (
-  unica boolean primary key default true check (unica), email text not null,
+  email text primary key check (email = lower(btrim(email)) and email <> ''),
   senha text, revisao int not null default 0, codigo text, validade timestamptz,
   recuperacao text, expira timestamptz
 );
 create table imoveis_web.sessoes (
-  resumo text primary key, expira timestamptz not null, origem text not null
+  resumo text primary key, expira timestamptz not null, origem text not null,
+  email text not null references imoveis_web.conta(email) on delete cascade
 );
 create table imoveis_web.limite (
   chave text primary key, ate timestamptz not null, total integer not null
@@ -53,6 +54,7 @@ declare
   doc jsonb:=dados->'value';
   registro imoveis_web.contatos%rowtype;
   dono imoveis_web.conta%rowtype;
+  email_sessao text;
   ativo boolean;
   saida jsonb;
   tentativas int;
@@ -77,42 +79,46 @@ begin
     return to_jsonb(tentativas);
   end if;
 
-  select exists(select 1 from imoveis_web.sessoes where resumo=sid and expira>agora) into ativo;
+  select email into email_sessao from imoveis_web.sessoes where resumo=sid and expira>agora;
+  ativo := found;
   if acao='session' then
     if not ativo then return '{"authorized":false,"authenticated":false,"canClaim":false}'::jsonb; end if;
     return jsonb_build_object('authorized',true,'authenticated',true,'canClaim',false,'name','Proprietário',
-      'email',(select email from imoveis_web.conta),'authMode',(select origem from imoveis_web.sessoes where resumo=sid));
+      'email',email_sessao,'authMode',(select origem from imoveis_web.sessoes where resumo=sid));
   elsif acao='logout' then
     delete from imoveis_web.sessoes where resumo=sid;
     return 'true'::jsonb;
   elsif acao='credentials' then
-    select * into dono from imoveis_web.conta;
-    if not ativo and dono.email is distinct from dados->>'email' then return '{}'::jsonb; end if;
+    select * into dono from imoveis_web.conta
+      where email=case when dados ? 'session' then email_sessao else dados->>'email' end;
+    if not found then return '{}'::jsonb; end if;
     return jsonb_build_object('hash',dono.senha,'revision',dono.revisao);
   elsif acao='request' then
     update imoveis_web.conta set recuperacao=dados->>'digest',expira=agora+interval '15 minutes'
       where email=dados->>'email';
     return to_jsonb(found);
   elsif acao in ('activate','change','login','google') then
-    select * into dono from imoveis_web.conta for update;
-    if not found or (acao<>'change' and dono.email is distinct from dados->>'email') then return 'false'::jsonb; end if;
+    select * into dono from imoveis_web.conta
+      where email=case when acao='change' then email_sessao else dados->>'email' end for update;
+    if not found then return 'false'::jsonb; end if;
     if acao='activate' then
       if not coalesce((dono.codigo=dados->>'digest' and dono.validade>agora) or
                       (dono.recuperacao=dados->>'digest' and dono.expira>agora),false) then return 'false'::jsonb; end if;
     elsif acao='change' then
-      if not ativo or not exists(select 1 from imoveis_web.sessoes where resumo=sid and expira>agora)
+      if not ativo or not exists(select 1 from imoveis_web.sessoes where resumo=sid and email=dono.email and expira>agora)
         or dono.revisao is distinct from (dados->>'revision')::int then return 'false'::jsonb; end if;
     elsif acao='login' and (dono.senha is null or dono.revisao is distinct from (dados->>'revision')::int)
       then return 'false'::jsonb;
     end if;
     if acao in ('activate','change') then
       if length(coalesce(dados->>'hash',''))<64 then return 'false'::jsonb; end if;
-      update imoveis_web.conta set senha=dados->>'hash',revisao=revisao+1,codigo=null,validade=null,recuperacao=null,expira=null;
-      delete from imoveis_web.sessoes;
+      update imoveis_web.conta set senha=dados->>'hash',revisao=revisao+1,codigo=null,validade=null,recuperacao=null,expira=null
+        where email=dono.email;
+      delete from imoveis_web.sessoes where email=dono.email;
     end if;
     delete from imoveis_web.sessoes where expira<=agora;
-    insert into imoveis_web.sessoes values (dados->>'newSession',agora+interval '8 hours',
-      case when acao='google' then 'google' else 'password' end);
+    insert into imoveis_web.sessoes(resumo,expira,origem,email) values (dados->>'newSession',agora+interval '8 hours',
+      case when acao='google' then 'google' else 'password' end,dono.email);
     return 'true'::jsonb;
   elsif acao='capture' then
     if doc->>'external_id' is distinct from ident then return 'false'::jsonb; end if;

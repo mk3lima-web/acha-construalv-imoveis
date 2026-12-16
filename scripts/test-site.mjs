@@ -76,6 +76,19 @@ insert into public.webhook_sources values ('7abf83eb-fbc1-4fe5-9e93-516670bd4439
   const c1 = cookie;
   await call('auth/reset-password', first, 400);
   assert.equal((await call('admin/session')).authorized, true);
+  // Only a verified identity pre-registered in the panel is admitted.
+  const partner = 'partner@example.test';
+  const googleSession = hash('partner-session');
+  assert.equal(await rpc('google', {email: partner, newSession: googleSession}), false);
+  await query('insert into imoveis_web.conta(email) values ($1)', [partner]);
+  assert.equal(await rpc('google', {email: partner, newSession: googleSession}), true);
+  const info = await rpc('session', {session: googleSession});
+  assert.equal(info.email, partner);
+  assert.equal(info.authMode, 'google');
+  assert.equal((await call('admin/session')).email, owner);
+  assert.equal((await rpc('credentials', {session: googleSession})).hash, null);
+  assert.deepEqual(await rpc('credentials', {session: hash('unknown')}), {});
+  assert.equal((await rpc('credentials', {email: partner})).revision, 0);
   const p = initialProperties[0];
   const created = await call('admin/properties', { ...p, priceVisibility: 'show', priceCents: 10000 }, 201);
   assert.equal((await call('catalog&brand=construalv')).properties[0].priceCents, null);
@@ -130,6 +143,22 @@ insert into public.webhook_sources values ('7abf83eb-fbc1-4fe5-9e93-516670bd4439
     currentPassword: first.newPassword,
     newPassword: 'other-password-test',
   });
+  assert.equal((await rpc('session', {session: googleSession})).email, partner);
+  const rotated = hash('partner-changed');
+  assert.equal(await rpc('change', {
+    session: googleSession, hash: hash('partner-password'), revision: 0, newSession: rotated,
+  }), true);
+  assert.equal((await rpc('session', {session: googleSession})).authorized, false);
+  assert.equal((await rpc('session', {session: rotated})).email, partner);
+  assert.equal((await call('admin/session')).email, owner);
+  assert.equal(await rpc('request', {email: partner, digest: hash('recovery')}), true);
+  assert.equal(await rpc('activate', {email: owner, digest: hash('recovery'), hash: hash('test'), newSession: hash('other')}), false);
+  assert.equal(await rpc('activate', {email: partner, digest: hash('recovery'), hash: hash('new'), newSession: hash('accepted')}), true);
+  assert.equal((await rpc('session', {session: rotated})).authorized, false);
+  assert.equal((await call('admin/session')).email, owner);
+  await query('delete from imoveis_web.conta where email=$1', [partner]);
+  assert.equal((await rpc('session', {session: hash('accepted')})).authorized, false);
+  assert.equal((await call('admin/session')).email, owner);
   cookie = c1;
   assert.equal((await call('admin/session')).authorized, false);
   await call('auth/sign-in/email', { email: owner, password: first.newPassword }, 401);
@@ -137,7 +166,7 @@ insert into public.webhook_sources values ('7abf83eb-fbc1-4fe5-9e93-516670bd4439
   await call('auth/sign-out', {});
   assert.equal((await call('admin/session')).authorized, false);
   console.log(
-    'PASS database authorization, one-time activation, password rotation, sessions, brand visibility, prices, listings, conflicts, settings, routing, idempotency, signed webhook + retry.',
+    'PASS independent panel administrators, Google allowlist, scoped session revocation, database authorization, one-time activation, password rotation, sessions, brand visibility, prices, listings, conflicts, settings, routing, idempotency, signed webhook + retry.',
   );
 } finally {
   await db.close();
