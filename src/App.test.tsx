@@ -1258,3 +1258,56 @@ test('A failed image advances to another photo, then the brand logo, without cha
     } finally { await app.close(); }
   }
 });
+
+test('Panel recovery confirms Google before asking for a first password, without SMTP', async () => {
+  const { AdminLogin } = await import('./components/AdminLogin');
+  const previous = globalThis.fetch;
+  const container = win.document.createElement('div');
+  win.document.body.appendChild(container);
+  const root = createRoot(container);
+  let confirmed = false;
+  let verify!: (result: { credential: string }) => void;
+  const mock = { accounts: { id: {
+    initialize: (options: {callback: typeof verify}) => { verify = options.callback; },
+    renderButton: (node: HTMLElement) => { node.appendChild(win.document.createElement('button')); },
+  } } };
+  Object.assign(win, { google: mock });
+  const calls: string[] = [];
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    if (url === '/api/auth/options') return Response.json({ mail: false, google: {clientId: 'test', nonce: 'test'} });
+    if (url === '/api/auth/google-recovery') return Response.json({email: 'admin@example.test'});
+    return Response.json({ok: true});
+  };
+  try {
+    win.history.replaceState({}, '', '/admin/recuperar');
+    await act(async () => root.render(<AdminLogin onSuccess={(reset) => { confirmed = reset; }} connectionError="" />));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 15)); });
+    assert.equal(container.querySelector('input'), null);
+    assert.match(container.textContent!, /sem envio de e-mail/);
+    await act(async () => verify({credential: 'local'}));
+    const email = container.querySelector<HTMLInputElement>('input[type=email]')!;
+    assert.equal(email.readOnly, true);
+    assert.equal(email.value, 'admin@example.test');
+    const fields = container.querySelectorAll<HTMLInputElement>('input[autocomplete=new-password]');
+    assert.equal(fields.length, 2);
+    const fill = (index: number, value: string) => {
+      Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!.call(fields[index], value);
+      fields[index].dispatchEvent(new win.Event('input', { bubbles: true }));
+    };
+    const submit = () => { container.querySelector('form')!.requestSubmit(); };
+    await act(async () => { fill(0, 'password-test-one'); fill(1, 'password-test-two'); });
+    await act(async () => submit());
+    assert.equal(confirmed, false);
+    await act(async () => fill(1, 'password-test-one'));
+    await act(async () => submit());
+    assert.equal(confirmed, true);
+    assert.equal(win.location.pathname, '/admin');
+    assert.deepEqual(calls, ['/api/auth/options', '/api/auth/google-recovery', '/api/auth/reset-password']);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    Reflect.deleteProperty(win, 'google');
+    globalThis.fetch = previous;
+  }
+});

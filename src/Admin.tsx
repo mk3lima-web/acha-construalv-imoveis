@@ -36,7 +36,7 @@ import type { Brand, BrandSettings, Lead, Property, Session } from './types';
 import type { PageViews } from './library';
 import { blankProperty, brands, brandNames, deletedProperty, isDeleted, statusLabel } from './panelData';
 import { Modal } from './components/Modal';
-import { AdminLogin } from './components/AdminLogin';
+import { AdminLogin, isRecoveryPage } from './components/AdminLogin';
 import { Overview } from './panel/Overview';
 import { Tracks } from './panel/Tracks';
 import { Upload } from './panel/Upload';
@@ -100,7 +100,7 @@ export default function Admin() {
     }
   }
   function loadSession() {
-    if (new URLSearchParams(window.location.hash.slice(1)).has('recuperar')) {
+    if (isRecoveryPage() || new URLSearchParams(window.location.hash.slice(1)).has('recuperar')) {
       setSession({ authenticated: false, authorized: false, canClaim: false, name: '', email: '' });
       return;
     }
@@ -180,7 +180,16 @@ export default function Admin() {
         Verificando acesso…
       </div>
     );
-  if (!session?.authorized) return <AdminLogin onSuccess={loadSession} connectionError={sessionError} />;
+  if (!session?.authorized)
+    return (
+      <AdminLogin
+        onSuccess={(reset) => {
+          if (reset) setNotice('Senha salva. No próximo acesso, use seu e-mail e senha ou entre com o Google.');
+          loadSession();
+        }}
+        connectionError={sessionError}
+      />
+    );
   const visible = properties.filter(
     (p) =>
       (!site || p.brands.includes(site as Brand)) &&
@@ -1193,6 +1202,7 @@ function PasswordSettings({ onClose }: { onClose: () => void }) {
           <p role="status">Senha atualizada. Use a nova senha no próximo acesso.</p>
         ) : (
           <>
+            <a href="/admin/recuperar">Criar ou redefinir senha sem a senha atual</a>
             <label>
               Senha atual
               <input

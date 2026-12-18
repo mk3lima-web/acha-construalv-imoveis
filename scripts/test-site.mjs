@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { readFileSync } from 'node:fs';
+import { generateKeyPair, exportJWK, SignJWT } from 'jose';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { siteGateway } from '../server/site-gateway.ts';
@@ -165,8 +166,53 @@ insert into public.webhook_sources values ('7abf83eb-fbc1-4fe5-9e93-516670bd4439
   await call('auth/sign-in/email', { email: owner, password: 'other-password-test' });
   await call('auth/sign-out', {});
   assert.equal((await call('admin/session')).authorized, false);
+  // Exercise the real JWT verifier and DB with a local issuer key. No external requests.
+  await db.exec('delete from imoveis_web.limite');
+  await query('insert into imoveis_web.conta(email) values ($1)', [partner]);
+  const { publicKey, privateKey } = await generateKeyPair('RS256');
+  const jwk = await exportJWK(publicKey);
+  const previousFetch = globalThis.fetch;
+  const previousClient = process.env.SITE_GOOGLE_CLIENT_ID;
+  process.env.SITE_GOOGLE_CLIENT_ID = 'panel-test';
+  globalThis.fetch = async (url) => {
+    assert.equal(String(url), 'https://www.googleapis.com/oauth2/v3/certs');
+    return Response.json({keys: [{...jwk, kid: 'test'}]});
+  };
+  try {
+    async function verifyGoogle(email, status = 200, verified = true) {
+      const {google} = await call('auth/options');
+      const credential = await new SignJWT({ email, email_verified: verified, nonce: google.nonce })
+        .setProtectedHeader({ alg: 'RS256', kid: 'test' }).setIssuedAt().setExpirationTime('2m')
+        .setIssuer('https://accounts.google.com').setSubject('subject').setAudience(google.clientId)
+        .sign(privateKey);
+      return call('auth/google-recovery', { credential, email: owner }, status);
+    }
+    await verifyGoogle('unknown@example.test', 401);
+    await verifyGoogle(partner, 401, false);
+    const reset = { email: partner, googleRecovery: true, newPassword: 'my-new-panel-password' };
+    await verifyGoogle(partner);
+    await query("update imoveis_web.conta set expira=now()-interval '1 minute' where email=$1", [partner]);
+    await call('auth/reset-password', reset, 400);
+    assert.deepEqual(await verifyGoogle(partner), { email: partner });
+    assert.equal((await call('admin/session')).authorized, false);
+    const proof = cookie;
+    await call('auth/reset-password', {...reset, email: owner}, 400);
+    await call('auth/reset-password', reset);
+    assert.equal((await call('admin/session')).email, partner);
+    cookie = proof;
+    await call('auth/reset-password', reset, 400);
+    await db.exec('delete from imoveis_web.limite');
+    cookie = '';
+    await call('auth/sign-in/email', { email: partner, password: reset.newPassword });
+    assert.equal((await call('admin/session')).email, partner);
+    assert.equal((await rpc('credentials', { email: owner })).revision, 2);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousClient === undefined) delete process.env.SITE_GOOGLE_CLIENT_ID;
+    else process.env.SITE_GOOGLE_CLIENT_ID = previousClient;
+  }
   console.log(
-    'PASS independent panel administrators, Google allowlist, scoped session revocation, database authorization, one-time activation, password rotation, sessions, brand visibility, prices, listings, conflicts, settings, routing, idempotency, signed webhook + retry.',
+    'PASS verified Google recovery, first password login, expiry, independent panel administrators, Google allowlist, scoped session revocation, database authorization, one-time activation, password rotation, sessions, brand visibility, prices, listings, conflicts, settings, routing, idempotency, signed webhook + retry.',
   );
 } finally {
   await db.close();

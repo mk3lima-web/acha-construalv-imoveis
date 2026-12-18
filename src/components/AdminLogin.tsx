@@ -3,11 +3,13 @@ import { ArrowLeft, ArrowUpRight, Eye, EyeOff, KeyRound, LoaderCircle, ShieldChe
 import { api } from '../api';
 import { GooglePanel, type GoogleSettings } from './GooglePanel';
 
+export const isRecoveryPage = () => window.location.pathname.replace(/\/$/, '') === '/admin/recuperar';
+
 export function AdminLogin({
   onSuccess,
   connectionError,
 }: {
-  onSuccess: () => void;
+  onSuccess: (reset: boolean) => void;
   connectionError: string;
 }) {
   const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('recuperar') || '');
@@ -17,11 +19,12 @@ export function AdminLogin({
   const [show, setShow] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
-    [help, setHelp] = useState(false);
+    [verified, setVerified] = useState(false);
   const [options, setOptions] = useState<{ mail: boolean; google: GoogleSettings | null }>(),
     [sent, setSent] = useState(false);
-  const reset = !!token;
-  const googleRecovery = help && !options?.mail && !!options?.google;
+  const reset = !!token || verified;
+  const help = isRecoveryPage() && !reset;
+  const chooseMethod = help && !sent;
   useEffect(() => {
     if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
     if (reset) return;
@@ -34,7 +37,10 @@ export function AdminLogin({
         .then((result) => {
           if (!controller.signal.aborted) setOptions(result);
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!controller.signal.aborted)
+            setError('Falha ao carregar as opções de acesso. Recarregue a página.');
+        });
     }, 0);
     return () => {
       window.clearTimeout(timer);
@@ -46,7 +52,16 @@ export function AdminLogin({
     setBusy(true);
     setError('');
     try {
-      await api('/api/auth/' + route, { method: 'POST', body: JSON.stringify(values) });
+      const result = await api<{ email?: string }>('/api/auth/' + route, {
+        method: 'POST',
+        body: JSON.stringify(values),
+      });
+      if (route === 'google-recovery') {
+        if (!result.email) throw new Error('Não foi possível confirmar sua conta. Tente novamente.');
+        setEmail(result.email);
+        setVerified(true);
+        return;
+      }
       if (route === 'request-password-reset') {
         setSent(true);
         return;
@@ -54,7 +69,7 @@ export function AdminLogin({
       setPassword('');
       setRepeat('');
       window.history.replaceState(null, '', '/admin');
-      onSuccess();
+      onSuccess(reset);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -67,7 +82,8 @@ export function AdminLogin({
       setError('As senhas devem ser iguais.');
       return;
     }
-    if (reset) return send('reset-password', { email, token, newPassword: password });
+    if (reset)
+      return send('reset-password', { email, token, googleRecovery: verified, newPassword: password });
     if (help) return send('request-password-reset', { email });
     return send('sign-in/email', { email, password });
   }
@@ -87,18 +103,39 @@ export function AdminLogin({
           <p className="eyebrow">
             <ShieldCheck size={16} /> Área do proprietário
           </p>
-          <h1>{reset ? 'Defina sua senha' : help ? 'Recuperar acesso' : 'Entrar no painel'}</h1>
+          <h1>{reset ? 'Defina sua senha' : help ? 'Criar ou recuperar senha' : 'Entrar no painel'}</h1>
           <p className="text-secondary mb-4">
             {reset
-              ? 'Use o e-mail do proprietário e uma senha exclusiva para o painel dos dois sites. A senha do Deskcomm permanece igual.'
-              : help
-                ? options?.mail
-                  ? 'Informe o e-mail do proprietário para receber um link válido por 15 minutos.'
-                  : googleRecovery
-                    ? 'Escolha uma nova senha e confirme sua identidade com a conta Google do proprietário. As outras sessões serão encerradas.'
-                    : 'Use o link de ativação recebido do administrador. Se ele expirou, solicite um novo link ao responsável pelos sites.'
-                : 'Acompanhe os anúncios, as visitas e os contatos das duas marcas.'}
+              ? 'Escolha uma senha de 12 a 128 caracteres para o painel. A senha do Google e a do Deskcomm continuam iguais. Suas outras sessões do painel serão encerradas.'
+              : !help
+                ? 'Acompanhe os anúncios, as visitas e os contatos das duas marcas.'
+                : sent
+                  ? 'O link de recuperação vale por 15 minutos.'
+                  : !options
+                    ? error
+                      ? ''
+                      : 'Carregando opções de acesso…'
+                    : options.google
+                      ? 'Confirme sua conta Google autorizada. Depois, crie uma senha para o painel sem informar a senha atual.'
+                      : options.mail
+                        ? 'Informe seu e-mail para receber um link válido por 15 minutos.'
+                        : 'Solicite um link de ativação ao administrador dos sites.'}
           </p>
+          {chooseMethod && options?.google && (
+            <>
+              <GooglePanel
+                settings={options.google}
+                verify={(credential) => send('google-recovery', { credential })}
+              />
+              <p className="panel-help-text" role="status">
+                {busy
+                  ? 'Confirmando sua conta…'
+                  : options.mail
+                    ? 'Ou receba um link por e-mail.'
+                    : 'A confirmação acontece aqui, sem envio de e-mail.'}
+              </p>
+            </>
+          )}
           {sent ? (
             <p role="status">
               Se o e-mail estiver cadastrado, você receberá um link. Confira também a pasta de spam.
@@ -112,11 +149,13 @@ export function AdminLogin({
                     type="email"
                     autoComplete="username"
                     required
+                    readOnly={verified}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="seu@email.com"
                   />
                 </label>
+                {verified && <small>Conta confirmada. Salve sua senha em até 15 minutos.</small>}
                 {!help && (
                   <label>
                     {reset ? 'Nova senha' : 'Senha'}
@@ -156,6 +195,9 @@ export function AdminLogin({
                     />
                   </label>
                 )}
+                {reset && !error && repeat && repeat !== password && (
+                  <small role="alert">As senhas devem ser iguais.</small>
+                )}
                 <button className="btn btn-primary panel-login-submit" disabled={busy}>
                   {busy ? <LoaderCircle className="spin" size={18} /> : <KeyRound size={18} />}
                   {busy
@@ -175,65 +217,21 @@ export function AdminLogin({
               {error || connectionError}
             </p>
           )}
-          {googleRecovery && (
-            <div className="panel-credentials">
-              <label>
-                Nova senha
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={12}
-                  maxLength={128}
-                  value={password}
-                  placeholder="Pelo menos 12 caracteres"
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </label>
-              <label>
-                Repita a nova senha
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={12}
-                  maxLength={128}
-                  value={repeat}
-                  onChange={(e) => setRepeat(e.target.value)}
-                />
-              </label>
-              {repeat && repeat !== password && <small>As senhas devem ser iguais.</small>}
-              {password.length >= 12 && repeat === password && options?.google && (
-                <GooglePanel
-                  key="recover"
-                  settings={options.google}
-                  verify={(credential) => send('google', { credential, newPassword: password })}
-                />
-              )}
-            </div>
-          )}
           {!reset && !help && options?.google && (
             <GooglePanel settings={options.google} verify={(credential) => send('google', { credential })} />
           )}
-          {reset ? (
-            <a href="/admin" className="panel-access-help d-inline-block">
-              Voltar ao login
-            </a>
-          ) : (
-            <button
-              type="button"
-              className="panel-access-help"
-              onClick={() => {
-                setPassword('');
-                setError('');
-                setSent(false);
-                setRepeat('');
-                setShow(false);
-                setHelp(!help);
-              }}
-              aria-expanded={help}
-            >
-              {help ? 'Voltar ao login' : 'Esqueci minha senha'}
-            </button>
-          )}
+          <div className="d-flex flex-wrap gap-3">
+            {(!help || error || sent) && (
+              <a href="/admin/recuperar" className="panel-access-help">
+                {reset || help ? 'Reiniciar recuperação' : 'Esqueci minha senha'}
+              </a>
+            )}
+            {(reset || help) && (
+              <a href="/admin" className="panel-access-help">
+                Voltar ao login
+              </a>
+            )}
+          </div>
         </div>
         <a href="/" className="panel-back">
           <ArrowLeft size={16} /> Voltar ao site

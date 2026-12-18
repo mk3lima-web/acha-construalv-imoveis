@@ -54,13 +54,17 @@ export function GooglePanel({
       document.head.appendChild(script);
     }
     const fail = () => {
-      if (active) container.textContent = 'Google indisponível. Use seu e-mail e senha.';
+      if (active) container.textContent = 'O Google não carregou. Abra no navegador e recarregue a página.';
     };
+    const timeout = window.setTimeout(() => {
+      if (!container.childElementCount) fail();
+    }, 10000);
     script.addEventListener('load', render);
     script.addEventListener('error', fail);
     render();
     return () => {
       active = false;
+      window.clearTimeout(timeout);
       script.removeEventListener('load', render);
       script.removeEventListener('error', fail);
     };

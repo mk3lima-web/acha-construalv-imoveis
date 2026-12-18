@@ -32,6 +32,7 @@ async function verify(password: unknown, hash?: string) {
 }
 const jwks = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
 const nonceName = '__Host-imoveis-google';
+const recoveryName = '__Host-imoveis-recovery';
 export function json(value: unknown, status = 200, headers: HeadersInit = {}) {
   const h = new Headers(headers);
   h.set('cache-control', 'private, no-store');
@@ -105,7 +106,7 @@ export async function access(req: Request, route: string, data: any, call: SiteC
     if (!(await call(change ? 'change' : 'login', { ...details, newSession, revision: entry.revision })))
       throw denied();
   } else if (route === 'auth/reset-password') {
-    const token = data.token;
+    const token = data.googleRecovery === true ? cookieValue(req, recoveryName) : data.token;
     if (
       typeof token !== 'string' ||
       !/^([a-f0-9]{64})$/.test(token) ||
@@ -116,11 +117,19 @@ export async function access(req: Request, route: string, data: any, call: SiteC
         newSession,
       }))
     )
-      throw new InputError('Confira o e-mail. O link pode ter expirado ou já ter sido usado.', 400);
-  } else if (route === 'auth/google') {
+      throw new InputError(
+        data.googleRecovery === true
+          ? 'A confirmação não é mais válida. Reinicie a recuperação e confirme sua conta Google novamente.'
+          : 'Confira o e-mail. O link pode ter expirado ou já ter sido usado.',
+        400,
+      );
+  } else if (route === 'auth/google' || route === 'auth/google-recovery') {
     const nonce = cookieValue(req, nonceName);
     const invalid = () =>
-      new InputError('Confirme a conta Google do proprietário ou recarregue a página.', 401);
+      new InputError(
+        'Use uma conta Google autorizada no painel. Se a confirmação expirou, recarregue a página.',
+        401,
+      );
     if (!clientId || !nonce || typeof data.credential !== 'string') throw invalid();
     const { payload } = await jwtVerify(data.credential, jwks, {
       algorithms: ['RS256'],
@@ -137,29 +146,21 @@ export async function access(req: Request, route: string, data: any, call: SiteC
       payload.email_verified !== true
     )
       throw invalid();
-    // Password recovery requires a fresh verified Google ID token as well as
-    // a matching, pre-provisioned owner. Never touch the CRM identity.
-    const proofSession = data.newPassword === undefined ? newSession : digest(randomCode());
-    if (!(await call('google', { email: payload.email.toLowerCase(), newSession: proofSession })))
-      throw invalid();
-    if (data.newPassword !== undefined) {
-      try {
-        const entry = await call('credentials', { session: proofSession });
-        if (
-          !(await call('change', {
-            session: proofSession,
-            newSession,
-            revision: entry.revision,
-            hash: await hashPassword(data.newPassword),
-          }))
-        )
-          throw invalid();
-      } finally {
-        await call('logout', { session: proofSession });
-      }
+    const verifiedEmail = payload.email.toLowerCase();
+    if (route === 'auth/google-recovery') {
+      // Reuse the single-use, account-bound reset flow. No login until the password is saved.
+      const code = randomCode();
+      if (!(await call('request', { email: verifiedEmail, digest: digest(code) }))) throw invalid();
+      const headers = new Headers({ 'set-cookie': cookie(recoveryName, code, 900) });
+      headers.append('set-cookie', cookie(nonceName, '', 0));
+      return json({ email: verifiedEmail }, 200, headers);
     }
+    if (data.newPassword !== undefined)
+      throw new InputError('Recarregue a página para usar a nova recuperação de senha.', 409);
+    if (!(await call('google', { email: verifiedEmail, newSession }))) throw invalid();
   } else throw new InputError('Rota não encontrada.', 404);
   const headers = new Headers({ 'set-cookie': cookie(sessionName, raw, 8 * 3600) });
   if (route === 'auth/google') headers.append('set-cookie', cookie(nonceName, '', 0));
+  if (route === 'auth/reset-password') headers.append('set-cookie', cookie(recoveryName, '', 0));
   return json({ ok: true }, 200, headers);
 }

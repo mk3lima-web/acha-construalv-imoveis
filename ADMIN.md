@@ -2,6 +2,12 @@
 
 O caminho `/admin` usa o catálogo e a sessão de proprietário no Supabase. A interface adapta os modelos de [Tabler v1.8.2](https://github.com/tabler/tabler/tree/b040224aced2f74246ad65f7e0217a9fa22c7a9e) para React. Os modelos de origem são dashboard-crm, layout-vertical, sign-in-cover, CrmStats e Sidebar. A folha de estilos do pacote @tabler/core é carregada apenas no painel. [Licença MIT](public/assets/licenses/tabler-MIT.txt).
 
+## Senha do painel
+
+Em [Criar ou recuperar senha](https://acha-construalv-imoveis.vercel.app/admin/recuperar), confirme a conta Google autorizada no painel. Confira o e-mail exibido, escolha uma senha de 12 a 128 caracteres e clique em **Salvar senha e entrar** em até 15 minutos. A confirmação do Google acontece na própria tela, sem envio de e-mail. A senha é exclusiva do painel. O acesso pelo Google continua disponível e as outras sessões desse administrador são encerradas.
+
+O mesmo caminho fica em **Esqueci minha senha** no login e em **Alterar senha** dentro do painel. Se o envio por SMTP estiver configurado, também é possível solicitar um link por e-mail. Uma nova solicitação substitui a confirmação anterior.
+
 ## Uso
 
 - **Visão geral** permite selecionar a marca e os últimos 7, 30 ou 90 dias. Cada abertura de página conta uma visualização, inclusive recargas. Os totais começam na implantação do contador. O fuso é America/Sao_Paulo. Os contatos e pedidos de visita usam até os 200 contatos mais recentes do catálogo. Um pedido ainda precisa de confirmação da equipe.
