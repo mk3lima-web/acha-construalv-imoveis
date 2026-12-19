@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Music2, Pencil, Plus, Save, X } from 'lucide-react'
 import { api } from '../api';
 import { validCover, trackSource, type Library, type Track } from '../library';
 import type { Brand } from '../types';
-import { brandNames } from '../panelData';
+import { BrandMark } from '../components/BrandMark';
 import { Upload } from './Upload';
 
 export function Tracks({ brand }: { brand: Brand }) {
@@ -95,7 +95,7 @@ export function Tracks({ brand }: { brand: Brand }) {
   return (
     <section className="card">
       <div className="card-header">
-        <img className="brand-mini" src={'/marcas/' + brand + '/logo-azul.svg'} alt={brandNames[brand]} />
+        <BrandMark brand={brand} symbol className="brand-mini" />
       </div>
       <div className="card-body">
         <fieldset disabled={busy}>

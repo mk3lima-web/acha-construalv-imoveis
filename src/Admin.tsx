@@ -1,5 +1,6 @@
 // React adaptation of Tabler's layout-vertical, dashboard-crm and sign-in-cover.
 // Copyright (c) 2018-2026 The Tabler Authors. See public/assets/licenses/tabler-MIT.txt.
+import { BrandMark } from './components/BrandMark';
 import { useEffect, useState } from 'react';
 import {
   ArrowUpRight,
@@ -304,7 +305,7 @@ export default function Admin() {
               <small>Sites publicados</small>
               {brands.map((b) => (
                 <a key={b} href={b === 'acha' ? '/' : '/construalv'} target="_blank" rel="noreferrer">
-                  <img src={'/marcas/' + b + '/logo-branca.svg'} alt={brandNames[b]} />
+                  <BrandMark brand={b} symbol />
                   <ExternalLink size={15} />
                 </a>
               ))}
@@ -1063,7 +1064,7 @@ function SettingsForm({
   return (
     <form className="card card-body settings-card" onSubmit={submit}>
       <div className="settings-card-heading">
-        <img className="brand-mini" alt="" src={'/marcas/' + s.brand + '/logo-azul.svg'} />
+        <BrandMark brand={s.brand} symbol decorative className="brand-mini" />
         <div>
           <h2>{s.brand === 'acha' ? 'Acha Seu Imóvel' : 'Construalv'}</h2>
           <a href={s.brand === 'acha' ? '/' : '/construalv'} target="_blank" rel="noreferrer">

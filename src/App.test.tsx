@@ -98,9 +98,9 @@ test('Both brands render the architectural editorial catalog with their own iden
     const app = await mount(path, true);
     assert.equal(app.container.querySelector('[data-site-brand]')?.getAttribute('data-site-brand'), brand);
     assert.equal(win.document.documentElement.dataset.brand, brand);
-    assert.equal(app.container.querySelector('.logo-link img')?.getAttribute('src'), `/marcas/${brand}/logo-branca.svg`);
-    assert.equal(app.container.querySelector('.contact-guide img')?.getAttribute('src'), `/marcas/${brand}/logo-branca.svg`);
-    assert.equal(win.document.head.querySelector('link[rel="icon"][type="image/svg+xml"]')?.getAttribute('href'), `/marcas/${brand}/favicon.svg`);
+    assert.equal(app.container.querySelector('.logo-link img')?.getAttribute('src'), `/marcas/${brand}/simbolo.png`);
+    assert.equal(app.container.querySelector('.contact-guide img')?.getAttribute('src'), `/marcas/${brand}/logo.png`);
+    assert.equal(win.document.head.querySelector('link[rel="icon"][type="image/png"]')?.getAttribute('href'), `/marcas/${brand}/icone-180.png`);
     assert.equal(win.document.head.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href'), `/marcas/${brand}/icone-180.png`);
     assert.equal(win.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'), color);
     for (const selector of ['.hero-top', '.hero-stage', '.reference-story', '.space-board', '#imoveis', '#filmes', '#contato', '.footer-wordmark']) assert.ok(app.container.querySelector(selector), `${brand}: ${selector}`);
@@ -108,7 +108,7 @@ test('Both brands render the architectural editorial catalog with their own iden
     assert.equal(app.container.querySelectorAll('.video-card').length, 3);
     const prefix = brand === 'construalv' ? '/construalv' : '';
     assert.equal(app.container.querySelector('.property-photo-link')?.getAttribute('href'), `${prefix}/imovel/casa-araraquara`);
-    assert.equal(app.container.querySelector('.footer-wordmark img')?.getAttribute('src'), `/marcas/${brand}/logo-branca.svg`);
+    assert.equal(app.container.querySelector('.footer-wordmark img')?.getAttribute('src'), `/marcas/${brand}/logo.png`);
     assert.equal(ScrollTrigger.getAll().length, 0);
     assert.equal(app.container.querySelector('.hero-preview'), null);
     await app.close();
@@ -713,7 +713,7 @@ test('A browser without a canvas context still receives the brand and a complete
     await act(async () => photo.dispatchEvent(new win.Event('load')));
     const timeline = gsap.getById('brand-pixel-preloader')!;
     timeline.pause();
-    assert.equal(app.container.querySelector('.entry-brand img')?.getAttribute('src'), '/marcas/construalv/logo-branca.svg');
+    assert.equal(app.container.querySelector('.entry-brand img')?.getAttribute('src'), '/marcas/construalv/logo.png');
     assert.equal(app.container.querySelector('.architectural-entry')!.classList.contains('is-painted'), false);
     await act(async () => { timeline.totalProgress(1); });
     assert.equal(app.container.querySelector('.architectural-entry'), null);
@@ -1107,7 +1107,7 @@ test('Sale and rental navigation switches metadata, city selection, budget and b
     await act(async () => app.container.querySelector<HTMLAnchorElement>('.footer-bottom a[href="/construalv"]')!.click());
     assert.match(win.document.title, /para alugar/);
     assert.equal(win.document.querySelector('link[rel="canonical"]')?.getAttribute('href'),'https://acha-construalv-imoveis.vercel.app/construalv');
-    assert.equal(app.container.querySelector('.footer-wordmark img')?.getAttribute('src'), '/marcas/construalv/logo-branca.svg');
+    assert.equal(app.container.querySelector('.footer-wordmark img')?.getAttribute('src'), '/marcas/construalv/logo.png');
     assert.deepEqual(Array.from(app.container.querySelectorAll<HTMLOptionElement>('select[name="city"] option')).map(o=>o.value),['','Araraquara/SP','Porto Alegre/RS','other']);
     assert.doesNotMatch(app.container.querySelector('.hero-search')!.textContent!,/milhão|milhões/);
     await act(async () => app.container.querySelector<HTMLAnchorElement>('.property-photo-link')!.click());
@@ -1250,7 +1250,7 @@ test('A failed image advances to another photo, then the brand logo, without cha
         assert.equal(photo()?.getAttribute('src'), src);
         await act(async () => { photo()?.dispatchEvent(new win.Event('error')); });
       }
-      const logo = '/marcas/' + brand + '/logo-azul.png';
+      const logo = '/marcas/' + brand + '/logo.png';
       assert.equal(photo()?.getAttribute('src'), logo);
       await act(async () => { photo()?.dispatchEvent(new win.Event('error')); });
       assert.equal(photo()?.getAttribute('src'), logo);

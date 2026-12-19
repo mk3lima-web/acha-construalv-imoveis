@@ -216,7 +216,7 @@ export function App() {
   useSiteInteractions(siteRef, { ...animationOptions, catalogKey });
   return <div ref={siteRef} onErrorCapture={onPhotoError} data-site-brand={brand} className="public-site">
     <link rel="icon" type="image/x-icon" href={`/marcas/${brand}/favicon.ico`} />
-    <link rel="icon" type="image/svg+xml" href={`/marcas/${brand}/favicon.svg`} />
+    <link rel="icon" type="image/png" sizes="180x180" href={`/marcas/${brand}/icone-180.png`} />
     <link rel="apple-touch-icon" sizes="180x180" href={`/marcas/${brand}/icone-180.png`} />
     <LuminaBackdrop global enabled={motion && entry.readyForSite} />
     {entry.active && <ArchitecturalPreloader key={brand} brand={brand} motion={motion} image={heroFilmProperty ? presentationImages(heroFilmProperty).hero : undefined} ready={!loading} failed={!loading && (!!loadError || !heroFilmProperty?.images[0])} onReveal={entry.reveal} onFinish={entry.finish} />}
@@ -230,7 +230,7 @@ export function App() {
         <Link href={`${base || '/'}#servicos`}>Como funciona</Link>
         <Link href={`${base || '/'}#filmes`}>Vídeos</Link>
       </nav>
-      <Link className="logo-link" href={base || '/'} aria-label={brand === 'acha' ? 'Acha Seu Imóvel, início' : 'Construalv, início'}><BrandMark brand={brand} light={landingPage && !headerScrolled} /></Link>
+      <Link className="logo-link" href={base || '/'} aria-label={brand === 'acha' ? 'Acha Seu Imóvel, início' : 'Construalv, início'}><BrandMark brand={brand} symbol /></Link>
       <div className="header-right">
         <Link href={`${base}/favoritos`} className="saved-link"><Heart size={16} />Sua seleção{favorites.length > 0 && <span>{favorites.length}</span>}</Link>
         <button className="button header-contact" onClick={() => setContact(renting && detail ? detail : 'general')}>Falar com a equipe <ArrowUpRight size={17} /></button>
@@ -263,7 +263,7 @@ export function App() {
             <div className="soleira-contact-main"><div className="closing-content"><h2><span>{renting ? 'Onde você quer' : 'Vamos falar'}</span><em>{renting ? 'alugar?' : 'de compra?'}</em></h2><p>{renting ? 'Indique a cidade, o bairro e o valor que pretende pagar por mês. A equipe de locação poderá orientar sua busca.' : 'Conte onde quer comprar e quanto pretende investir. A equipe pode esclarecer dúvidas sobre os imóveis e combinar uma visita.'}</p></div>
               <div className="soleira-contact-form"><ContactForm cities={cities} key={brand} brand={brand} property={null} onClose={() => document.querySelector('#imoveis')?.scrollIntoView({ behavior: scrollBehavior() })} /></div>
             </div>
-            <aside className="contact-guide"><BrandMark brand={brand} light /><div><h3>{renting ? <>Dúvidas sobre<br /><em>o aluguel?</em></> : <>Escolha com calma.<br /><em>Conte com a equipe.</em></>}</h3><p>{renting ? 'Pergunte sobre o contrato, a documentação necessária e as garantias aceitas para o imóvel.' : 'Fotos, vídeos e detalhes para conhecer os espaços. Uma conversa para entender o próximo passo.'}</p></div><div className="contact-guide-links"><Link href={`${base}/favoritos`}>Rever minha seleção <Heart size={18} /></Link><Link href={catalogUrl(brand)}>{renting ? 'Explorar aluguéis' : 'Explorar o catálogo'} <ArrowUpRight size={19} /></Link></div><small>{renting ? 'Valores, encargos e disponibilidade dependem da confirmação da equipe de locação.' : 'Disponibilidade, condições e visitas serão confirmadas pela equipe.'}</small></aside>
+            <aside className="contact-guide"><BrandMark brand={brand} /><div><h3>{renting ? <>Dúvidas sobre<br /><em>o aluguel?</em></> : <>Escolha com calma.<br /><em>Conte com a equipe.</em></>}</h3><p>{renting ? 'Pergunte sobre o contrato, a documentação necessária e as garantias aceitas para o imóvel.' : 'Fotos, vídeos e detalhes para conhecer os espaços. Uma conversa para entender o próximo passo.'}</p></div><div className="contact-guide-links"><Link href={`${base}/favoritos`}>Rever minha seleção <Heart size={18} /></Link><Link href={catalogUrl(brand)}>{renting ? 'Explorar aluguéis' : 'Explorar o catálogo'} <ArrowUpRight size={19} /></Link></div><small>{renting ? 'Valores, encargos e disponibilidade dependem da confirmação da equipe de locação.' : 'Disponibilidade, condições e visitas serão confirmadas pela equipe.'}</small></aside>
           </section>
         </>}
       </>}

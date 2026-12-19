@@ -147,7 +147,7 @@ test('Incomplete media is refused on save and legacy metadata uses a safe, brand
     for (const path of [base || '/', base + '/imoveis', base + '/imovel/' + listing.id]) {
       const meta = (images: string[]) => metadata(brand, path, [{ ...listing, images }]);
       assert.equal(new URL(meta(['https://', valid]).image).pathname, valid);
-      assert.equal(new URL(meta(['https://']).image).pathname, '/marcas/' + brand + '/logo-azul.png');
+      assert.equal(new URL(meta(['https://']).image).pathname, '/marcas/' + brand + '/logo.png');
     }
   }
 });
@@ -162,7 +162,7 @@ test('Gateway projects prices and usable photos even for catalog data from older
     assert.equal(settings.musicEnabled, false);
     assert.equal(properties[0].priceCents, null);
     assert.deepEqual(properties[0].images, ['/assets/living.webp']);
-    assert.deepEqual(properties[1].images, ['/marcas/' + brand + '/logo-azul.png']);
+    assert.deepEqual(properties[1].images, ['/marcas/' + brand + '/logo.png']);
     assert.equal(item.priceCents, 225000);
   }
 });

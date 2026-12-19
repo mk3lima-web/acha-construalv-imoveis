@@ -19,7 +19,7 @@ export function validMedia(value: unknown): value is string {
   }
 }
 
-export const listingLogo = (brand: Brand) => `/marcas/${brand}/logo-azul.png`;
+export const listingLogo = (brand: Brand) => `/marcas/${brand}/logo.png`;
 
 export function listingImages(brand: Brand, images?: string[]): string[] {
   const usable = Array.isArray(images) ? [...new Set(images.filter(validMedia))] : [];

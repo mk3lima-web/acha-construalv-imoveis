@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Eye, EyeOff, KeyRound, LoaderCircle, ShieldCheck } from 'lucide-react';
+import { BrandMark } from './BrandMark';
 import { api } from '../api';
 import { GooglePanel, type GoogleSettings } from './GooglePanel';
 
@@ -93,10 +94,10 @@ export function AdminLogin({
       <section className="col-12 col-lg-5 d-flex flex-column bg-white login-column">
         <div className="brand-pair">
           <a href="/">
-            <img src="/marcas/acha/logo-azul.svg" alt="Acha Seu Imóvel" />
+            <BrandMark brand="acha" />
           </a>
           <a href="/construalv">
-            <img src="/marcas/construalv/logo-azul.svg" alt="Construalv Imóveis" />
+            <BrandMark brand="construalv" />
           </a>
         </div>
         <div className="container container-tight my-auto px-0 py-5">

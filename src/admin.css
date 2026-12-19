@@ -113,7 +113,8 @@ textarea:focus-visible,
   border-left: 1px solid #dce2f0;
 }
 .brand-pair img {
-  height: clamp(31px, 2.8vw, 46px);
+  height: clamp(76px, 6.5vw, 106px);
+  object-fit: contain;
   width: auto;
 }
 .panel-login .container-tight {
@@ -351,7 +352,7 @@ textarea:focus-visible,
   margin: 21px 0 8px;
 }
 .nav-sites img {
-  height: 33px;
+  height: 42px;
   width: auto;
 }
 .user-actions {
@@ -930,7 +931,7 @@ body > .editor-modal {
     padding: 24px;
   }
   .brand-pair img {
-    height: 30px;
+    height: min(23vw, 80px);
   }
   .photo-grid {
     grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));

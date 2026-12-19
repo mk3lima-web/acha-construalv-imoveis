@@ -1,5 +1,5 @@
 import type { Brand, Property } from './types';
-import { listingImages, publicPrice } from './listing.js';
+import { listingImages, listingLogo, publicPrice } from './listing.js';
 
 export const origin = 'https://acha-construalv-imoveis.vercel.app';
 export const escapeHtml = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -29,7 +29,7 @@ export function metadata(brand: Brand, path: string, properties: Property[]) {
   const schema = {
     '@context': 'https://schema.org', '@type': p ? 'RealEstateListing' : 'CollectionPage',
     name: heading, url: canonical, description, image, inLanguage: 'pt-BR',
-    publisher: { '@type': 'Organization', name, url: origin + (base || '/'), logo: origin + '/marcas/' + brand + '/logo-azul.png' },
+    publisher: { '@type': 'Organization', name, url: origin + (base || '/'), logo: origin + listingLogo(brand) },
     mainEntity: p ? {
       '@type': p.type === 'casa' ? 'House' : 'Apartment', name: p.title, numberOfBedrooms: p.bedrooms,
       floorSize: { '@type': 'QuantitativeValue', value: p.area, unitCode: 'MTK' },
