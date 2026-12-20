@@ -94,7 +94,7 @@ export async function siteGateway(
       const rules = data.rules === undefined ? undefined : validateRules(data.rules, value.brands);
       const result = await call(match ? 'update' : 'create', { value, session, id: value.id, rules });
       if (result.invalidRoute)
-        throw new InputError('Escolha integrantes ativos ou um setor com atendentes no Deskcomm.', 409);
+        throw new InputError('Escolha integrantes ativos ou um setor com atendentes compatível com a marca.', 409);
       if (result.conflict)
         throw new InputError(
           match

@@ -30,14 +30,16 @@ export function ListingRouting({ id, property, rules, onChange }: {
   const selected = rules ?? directory.rules;
   return <fieldset>
     <legend>Atendimento no Deskcomm</legend>
-    <small>Uma pessoa recebe cada novo negócio e um aviso na Central. Com várias pessoas, o sistema distribui os contatos entre os integrantes ativos. Telefone e e-mail complementares ficam no painel.</small>
+    <small>A atribuição por pessoa, setor ou cidade gera um aviso individual na Central do Deskcomm. Com várias pessoas, o sistema distribui os contatos entre os integrantes ativos. Telefone e e-mail complementares ficam no painel.</small>
     {!rentalCity(property) && <strong role="status">Preencha cidade e UF para ativar a atribuição por imóvel.</strong>}
     {property.brands.map(brand => {
       const rule = selected[brand];
       const people = rule && 'members' in rule ? rule.members : [];
       const sector = rule && 'sector' in rule ? rule.sector : '';
+      const sectors = directory.sectors.filter(s =>
+        brand === 'construalv' || !s.name.trim().toLowerCase().startsWith('locação · '));
       const change = (next?: Rule) => onChange({ ...selected, [brand]: next });
-      const update = (items: Contact[]) => change(items.length ? { members: items } : undefined);
+      const update = (items: Contact[]) => change({ members: items });
       const missing = people.filter(p => !directory.members.some(m => m.id === p.id));
       return <div className="editor-price" key={brand}>
         <label>
@@ -47,12 +49,14 @@ export function ListingRouting({ id, property, rules, onChange }: {
               ? { members: [] } : { sector: e.target.value })}>
             <option value="">{brand === 'acha' ? 'Padrão do CRM' : 'Por cidade ou triagem'}</option>
             <option value="people">Escolher pessoas</option>
-            {sector && !directory.sectors.some(s => s.id === sector) && <option value={sector}>Setor indisponível</option>}
-            {directory.sectors.map(s => <option key={s.id} value={s.id} disabled={!s.size}>
+            {sector && !sectors.some(s => s.id === sector) && <option value={sector}>Setor indisponível</option>}
+            {sectors.map(s => <option key={s.id} value={s.id} disabled={!s.size}>
               {s.name} · {s.size ? s.size + ' em atendimento' : 'sem atendentes'}
             </option>)}
           </select>
         </label>
+        {sector && !sectors.some(s => s.id === sector && s.size) &&
+          <strong role="status">Setor indisponível ou sem atendentes. Revise o atendimento antes de salvar.</strong>}
         {rule && !sector && <>
           {!people.length && <small>Selecione pelo menos uma pessoa ou volte à opção padrão.</small>}
           {missing.length > 0 && <button type="button" className="btn" onClick={() => update(people.filter(p => !missing.includes(p)))}>

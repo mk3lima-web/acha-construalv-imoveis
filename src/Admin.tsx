@@ -500,7 +500,8 @@ export default function Admin() {
                         · {data.imovel_titulo || 'Contato geral'}
                       </strong>
                       {l.routing && <p className="mt-2 mb-0">
-                        {l.routing.owner || 'Sem responsável identificado'} · {l.routing.reason}
+                        {l.routing.owner ? 'Na entrada · ' + l.routing.owner : 'Sem responsável identificado na entrada'} · {l.routing.reason}
+                        {!l.routing.alert && ' · Sem aviso vinculado'}
                         {l.routing.alert && ' · Central ' + ({ open: 'com aviso aberto', ack: 'com aviso reconhecido', resolved: 'com aviso resolvido' }[l.routing.alert] || l.routing.alert)}
                       </p>}
                       <p className="text-secondary mt-2">{data.mensagem}</p>

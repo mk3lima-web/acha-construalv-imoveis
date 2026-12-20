@@ -1317,7 +1317,7 @@ test('Listing routing keeps purchase and rental selections separate and disables
   const before = globalThis.fetch;
   globalThis.fetch = async () => Response.json({
     members: [{ id: 'a', name: 'A', email: 'a@example.org' }],
-    sectors: [{ id: 'empty', name: 'Vazio', size: 0 }, { id: 'team', name: 'Equipe', size: 2 }],
+    sectors: [{ id: 'empty', name: 'Vazio', size: 0 }, { id: 'team', name: 'Locação · Araraquara/SP', size: 2 }],
     rules: { construalv: { sector: 'team' } },
   });
   const container = win.document.createElement('div');
@@ -1333,6 +1333,7 @@ test('Listing routing keeps purchase and rental selections separate and disables
     await act(async () => root.render(<Editor />));
     const [sale, rent] = container.querySelectorAll('select');
     assert.equal(rent.value, 'team');
+    assert.equal(!!sale.querySelector('[value=team]'), false, 'do not offer the city rental sector for sales');
     assert.ok(rent.querySelector<HTMLOptionElement>('[value=empty]')?.disabled);
     sale.value = 'people';
     await act(async () => { sale.dispatchEvent(new win.Event('change', { bubbles: true })); });
@@ -1340,6 +1341,9 @@ test('Listing routing keeps purchase and rental selections separate and disables
     assert.deepEqual(current, { acha: { members: [{ id: 'a' }] }, construalv: { sector: 'team' } });
     assert.ok(container.querySelector('input[type=tel]'));
     assert.equal(container.querySelector('input[type=email]'), null);
+    await act(async () => { container.querySelector<HTMLInputElement>('[type=checkbox]')!.click(); });
+    assert.equal(sale.value, 'people', 'removing the last person must not silently restore the default');
+    assert.ok(container.textContent?.includes('Selecione pelo menos uma pessoa'));
   } finally {
     globalThis.fetch = before;
     await act(async () => root.unmount());
