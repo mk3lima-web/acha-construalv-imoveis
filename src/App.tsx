@@ -230,7 +230,7 @@ export function App() {
         <Link href={`${base || '/'}#servicos`}>Como funciona</Link>
         <Link href={`${base || '/'}#filmes`}>Vídeos</Link>
       </nav>
-      <Link className="logo-link" href={base || '/'} aria-label={brand === 'acha' ? 'Acha Seu Imóvel, início' : 'Construalv, início'}><BrandMark brand={brand} symbol /></Link>
+      <Link className="logo-link" href={base || '/'} aria-label={brand === 'acha' ? 'Acha Seu Imóvel, início' : 'Construalv, início'}><BrandMark brand={brand} sizes="(max-width: 759px) 114px, 144px" /></Link>
       <div className="header-right">
         <Link href={`${base}/favoritos`} className="saved-link"><Heart size={16} />Sua seleção{favorites.length > 0 && <span>{favorites.length}</span>}</Link>
         <button className="button header-contact" onClick={() => setContact(renting && detail ? detail : 'general')}>Falar com a equipe <ArrowUpRight size={17} /></button>

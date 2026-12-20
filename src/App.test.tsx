@@ -98,7 +98,9 @@ test('Both brands render the architectural editorial catalog with their own iden
     const app = await mount(path, true);
     assert.equal(app.container.querySelector('[data-site-brand]')?.getAttribute('data-site-brand'), brand);
     assert.equal(win.document.documentElement.dataset.brand, brand);
-    assert.equal(app.container.querySelector('.logo-link img')?.getAttribute('src'), `/marcas/${brand}/simbolo.png`);
+    const headerLogo = app.container.querySelector('.logo-link img');
+    assert.equal(headerLogo?.getAttribute('src'), `/marcas/${brand}/logo.png`);
+    assert.ok(headerLogo?.getAttribute('srcset')?.includes(`/marcas/${brand}/logo-480.webp`));
     assert.equal(app.container.querySelector('.contact-guide img')?.getAttribute('src'), `/marcas/${brand}/logo.png`);
     assert.equal(win.document.head.querySelector('link[rel="icon"][type="image/png"]')?.getAttribute('href'), `/marcas/${brand}/icone-180.png`);
     assert.equal(win.document.head.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href'), `/marcas/${brand}/icone-180.png`);
