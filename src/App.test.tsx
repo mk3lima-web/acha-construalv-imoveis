@@ -1311,3 +1311,38 @@ test('Panel recovery confirms Google before asking for a first password, without
     globalThis.fetch = previous;
   }
 });
+
+test('Listing routing keeps purchase and rental selections separate and disables empty teams', async () => {
+  const { ListingRouting } = await import('./panel/ListingRouting');
+  const before = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({
+    members: [{ id: 'a', name: 'A', email: 'a@example.org' }],
+    sectors: [{ id: 'empty', name: 'Vazio', size: 0 }, { id: 'team', name: 'Equipe', size: 2 }],
+    rules: { construalv: { sector: 'team' } },
+  });
+  const container = win.document.createElement('div');
+  win.document.body.appendChild(container);
+  const root = createRoot(container);
+  let current: import('./panel/ListingRouting').Rules = {};
+  function Editor() {
+    const [rules, setRules] = React.useState<typeof current>();
+    return <ListingRouting id="casa" property={initialProperties[0]} rules={rules}
+      onChange={next => { current = next; setRules(next); }} />;
+  }
+  try {
+    await act(async () => root.render(<Editor />));
+    const [sale, rent] = container.querySelectorAll('select');
+    assert.equal(rent.value, 'team');
+    assert.ok(rent.querySelector<HTMLOptionElement>('[value=empty]')?.disabled);
+    sale.value = 'people';
+    await act(async () => { sale.dispatchEvent(new win.Event('change', { bubbles: true })); });
+    await act(async () => { container.querySelector<HTMLInputElement>('[type=checkbox]')!.click(); });
+    assert.deepEqual(current, { acha: { members: [{ id: 'a' }] }, construalv: { sector: 'team' } });
+    assert.ok(container.querySelector('input[type=tel]'));
+    assert.equal(container.querySelector('input[type=email]'), null);
+  } finally {
+    globalThis.fetch = before;
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});

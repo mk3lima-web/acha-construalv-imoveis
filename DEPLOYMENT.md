@@ -43,3 +43,9 @@ Os favoritos e os limites de orçamento são independentes. A função `api/list
 4. A regra escolhe um integrante ativo do setor para cada novo contato sem responsável, preservando atribuições explícitas. Quando faltam cidade, setor ou atendente, confira a etiqueta `Triagem de locação` no funil Construalv. A inclusão de usuários vale para os próximos contatos. Os anteriores precisam de revisão manual.
 
 A regra do banco está na migração do projeto Deskcomm e é limitada à organização, à fonte e ao funil da Construalv. Alterar o nome do setor ou recriar a fonte exige rever o vínculo. O deploy do site não executa migrações no CRM.
+
+### Regras por imóvel
+
+Aplique uma vez `ops/migrations/listing_routing.sql` em uma transação após as migrações anteriores e antes de publicar a interface. A migração está vinculada à instalação Deskcomm desta organização. Preserva a autenticação instalada da RPC e recusa versões desconhecidas. O endpoint administrativo usa a sessão do painel. O catálogo público não recebe as regras nem o diretório.
+
+A fonte, organização, funil e identificação da solicitação em envio precisam coincidir. O gatilho anterior à inserção precede o da cidade. O posterior confere o responsável final e registra o aviso na Central na mesma transação. O histórico de regras fica em `imoveis_web.rotas` e o resultado de cada novo negócio de imóvel em `imoveis_web.distribuicao`. Para interromper a atribuição por anúncio, remova a regra da marca no painel. Para uma reversão geral, desative apenas os gatilhos `trg_acha_imovel` e `trg_acha_aviso` em uma transação e restaure a versão anterior do frontend. Preserve o histórico e a regra de cidade.

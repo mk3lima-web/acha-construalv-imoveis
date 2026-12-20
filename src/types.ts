@@ -7,5 +7,5 @@ export type Property = {
   priceVisibility: 'show' | 'on_request'; status: 'published' | 'draft' | 'archived'; version: number; updatedAt: string;
 };
 export type BrandSettings = { brand: Brand; whatsapp: string; musicEnabled: boolean; musicProvider: 'spotify' | 'youtube'; playlistUrl: string; playlistId: string; musicTitle: string };
-export type Lead = { id: string; brand: Brand; property_id: string | null; payload: string; status: string; attempts: number; error: string | null; created_at: string };
+export type Lead = { routing?: { owner: string | null; reason: string; alert: string | null }; id: string; brand: Brand; property_id: string | null; payload: string; status: string; attempts: number; error: string | null; created_at: string };
 export type Session = { authenticated: boolean; authorized: boolean; canClaim: boolean; name: string; email: string };

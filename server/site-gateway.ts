@@ -1,3 +1,4 @@
+import { validateRules } from './routing.js';
 import { readLead, deskcommPayload } from './deskcomm.js';
 import { access, enforceLimit, json } from './site-access.js';
 import { siteCall, siteCatalog, sessionKey, sessionInfo, type SiteCall } from './site-db.js';
@@ -81,11 +82,19 @@ export async function siteGateway(
     if (!session) throw new InputError('Entre no painel para continuar.', 401);
     if (method === 'GET' && ['admin/properties', 'admin/leads', 'admin/settings'].includes(route))
       return json(await call(route.slice(6), { session }));
+    if (method === 'GET' && route === 'admin/routing') {
+      const id = url.searchParams.get('id') || '';
+      if (id && !/^[a-z0-9-]{3,80}$/.test(id)) throw new InputError('Referência inválida.');
+      return json(await call('routing', { session, id }));
+    }
     const match = route.match(/^admin\/properties\/([a-z0-9-]{3,80})$/);
     if ((method === 'POST' && route === 'admin/properties') || (method === 'PUT' && match)) {
       const value = validateProperty(data);
       if (match && value.id !== match[1]) throw new InputError('Referência divergente.');
-      const result = await call(match ? 'update' : 'create', { value, session, id: value.id });
+      const rules = data.rules === undefined ? undefined : validateRules(data.rules, value.brands);
+      const result = await call(match ? 'update' : 'create', { value, session, id: value.id, rules });
+      if (result.invalidRoute)
+        throw new InputError('Escolha integrantes ativos ou um setor com atendentes no Deskcomm.', 409);
       if (result.conflict)
         throw new InputError(
           match

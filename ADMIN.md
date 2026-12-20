@@ -23,3 +23,13 @@ O gateway mantém a sessão e os imóveis no PostgreSQL do Supabase. A função 
 O Supabase também guarda os contadores agrupados por dia, marca e página e as seleções musicais no esquema imoveis_web. A instalação existente já tem a migração. Em ambiente novo, configure PANEL_DATA_URL e PANEL_DATA_PUBLIC com a URL e a chave publicável do projeto. Gere uma chave aleatória de pelo menos 32 bytes para PANEL_DATA_KEY. Substitua o marcador em ops/painel.sql pelo SHA-256 hexadecimal da chave e aplique uma vez. Guarde as variáveis no servidor e separe os recursos da prévia caso queira testar gravações sem afetar a produção.
 
 Consulte [DEPLOYMENT.md](DEPLOYMENT.md) para as variáveis da conta, do catálogo e do envio ao Deskcomm. Use npm ci, npm test, npm run test:site e npm run build:vercel. O servidor npm run dev usa SQLite em loopback e aceita links de mídia. O envio direto de arquivos exige a função da Vercel e o Blob.
+
+## Atendimento por imóvel no Deskcomm
+
+Em **Imóveis → Editar imóvel → Atendimento no Deskcomm**, selecione uma equipe para cada marca. Confirme cidade e UF. Para escolher corretores, use **Escolher pessoas** e marque um ou mais integrantes. Outra opção é escolher um setor com atendentes. Salve o anúncio. Retirar uma marca e salvar também remove a regra dessa marca.
+
+- O painel lista integrantes aceitos e ativos da organização. Cadastre os corretores e a composição dos setores no Deskcomm. Os campos complementares de contato ficam no painel, sem envio automático a esses endereços.
+- Cada nova oportunidade recebe uma pessoa. A escolha usa o identificador do negócio e os integrantes elegíveis no momento da criação. O volume de cada pessoa pode variar. O sistema preserva responsáveis explícitos e mantém as regras do CRM para cidade, triagem e carteira quando não há atribuição por imóvel.
+- A pessoa escolhida pela regra do anúncio recebe um aviso individual na **Central** do Deskcomm com acesso ao negócio. O atendimento da conversa permanece separado. O push depende da inscrição do dispositivo e do processamento do evento pelo CRM.
+- Em **Contatos e visitas**, atualize a lista para ver o responsável registrado na entrada e o estado do aviso. Verifique mudanças posteriores no próprio negócio. Se houver alerta de endereço ou equipe, confira a configuração antes de encaminhar manualmente.
+- Para contatos antigos, confira se houve atendimento, se o registro era teste e se a oportunidade permanece aberta. Verifique a marca, o imóvel, a carteira e o responsável atual. Somente depois confirme quem atenderá e atribua no cartão do Deskcomm. O cadastro de uma regra nova não redistribui o histórico.

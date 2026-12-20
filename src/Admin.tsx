@@ -38,6 +38,7 @@ import type { PageViews } from './library';
 import { blankProperty, brands, brandNames, deletedProperty, isDeleted, statusLabel } from './panelData';
 import { Modal } from './components/Modal';
 import { AdminLogin, isRecoveryPage } from './components/AdminLogin';
+import { ListingRouting, type Rules } from './panel/ListingRouting';
 import { Overview } from './panel/Overview';
 import { Tracks } from './panel/Tracks';
 import { Upload } from './panel/Upload';
@@ -136,11 +137,11 @@ export default function Admin() {
       setBusyId('');
     }
   }
-  async function save(p: Property) {
+  async function save(p: Property, rules?: Rules) {
     const fresh = !p.version;
     const result = await api<Property>('/api/admin/properties' + (fresh ? '' : '/' + p.id), {
       method: fresh ? 'POST' : 'PUT',
-      body: JSON.stringify(p),
+      body: JSON.stringify({ ...p, rules }),
     });
     setProperties((old) => [result, ...old.filter((i) => i.id !== result.id)].filter((i) => !isDeleted(i)));
     setEditing(null);
@@ -498,6 +499,10 @@ export default function Admin() {
                         )}{' '}
                         · {data.imovel_titulo || 'Contato geral'}
                       </strong>
+                      {l.routing && <p className="mt-2 mb-0">
+                        {l.routing.owner || 'Sem responsável identificado'} · {l.routing.reason}
+                        {l.routing.alert && ' · Central ' + ({ open: 'com aviso aberto', ack: 'com aviso reconhecido', resolved: 'com aviso resolvido' }[l.routing.alert] || l.routing.alert)}
+                      </p>}
                       <p className="text-secondary mt-2">{data.mensagem}</p>
                       <div className="d-flex gap-3 align-items-center flex-wrap">
                         <a
@@ -629,9 +634,10 @@ function PropertyEditor({
 }: {
   property: Property;
   onClose: () => void;
-  onSave: (p: Property) => Promise<void>;
+  onSave: (p: Property, rules?: Rules) => Promise<void>;
 }) {
   const [p, setP] = useState<Property>(property);
+  const [rules, setRules] = useState<Rules>();
   const [uploading, setUploading] = useState(false);
   const [photo, setPhoto] = useState('');
   const [selected, setSelected] = useState<number | null>(null);
@@ -690,7 +696,7 @@ function PropertyEditor({
           .map((s) => s.trim())
           .filter(Boolean),
         images,
-      });
+      }, rules && Object.fromEntries(p.brands.map(b => [b, rules[b]])));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -715,7 +721,7 @@ function PropertyEditor({
             {p.brands.includes('construalv') && (
               <p>
                 {rentOnly
-                  ? 'Informe o aluguel mensal. Cidade e UF definem a equipe de locação no Deskcomm.'
+                  ? 'Informe o aluguel mensal. Sem equipe específica, a locação segue a cidade e a UF.'
                   : 'Nos dois sites, o preço de venda aparece apenas no Acha. Para informar um aluguel mensal, use um anúncio exclusivo da Construalv. Preencha cidade e UF para o atendimento local.'}
               </p>
             )}
@@ -763,6 +769,7 @@ function PropertyEditor({
             ))}
           </fieldset>
         </div>
+        <ListingRouting id={property.id} property={p} rules={rules} onChange={setRules} />
         <fieldset>
           <legend>O imóvel</legend>
           <div className="form-grid">

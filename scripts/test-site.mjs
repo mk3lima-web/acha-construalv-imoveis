@@ -1,3 +1,4 @@
+import { installRouting, testRouting } from './test-routing.mjs';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { readFileSync } from 'node:fs';
@@ -18,6 +19,7 @@ create table public.webhook_sources(id uuid,organization_id uuid,kind text,path_
 create function public.fn_decrypt_oauth(b bytea) returns text language sql as $$select 'test-signer'::text$$;
 insert into public.webhook_sources values ('7abf83eb-fbc1-4fe5-9e93-516670bd4439','bccce3d7-9537-48a6-bb6c-60cafd9dcf35','lead_capture','test-path',true,'testdata');`);
   await db.exec(readFileSync('ops/site.sql', 'utf8').replace('__SITE_SHA256__', hash('test')));
+  await installRouting(db);
   const query = async (sql, args) => (await db.query(sql, args)).rows[0];
   await query("insert into imoveis_web.conta(email,codigo,validade) values ($1,$2,now()+interval '1 hour')", [
     owner,
@@ -130,6 +132,7 @@ insert into public.webhook_sources values ('7abf83eb-fbc1-4fe5-9e93-516670bd4439
   assert.equal((await call('catalog&brand=acha')).properties.length, 0);
   assert.equal((await call('catalog&brand=construalv')).properties.length, 0);
   assert.equal((await call('admin/properties')).length, 1);
+  await testRouting({ call, query, rpc, p });
   const cfg = {
     brand: 'acha',
     whatsapp: '',
