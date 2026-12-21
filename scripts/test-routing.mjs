@@ -15,11 +15,14 @@ export async function installRouting(db) {
       role text,whatsapp_e164 text, provisional_until_handover boolean);
     create table attendant_sectors(id uuid,organization_id uuid,name text);
     create table attendant_sector_members(sector_id uuid,organization_id uuid,user_id uuid);
-    create table crm_leads(id uuid default gen_random_uuid(),organization_id uuid,source text,webhook_source_id uuid,
+    create table crm_pipelines(id uuid,organization_id uuid,settings jsonb default '{"fields":[]}');
+    insert into crm_pipelines(id,organization_id) values ('9d8ced60-c7df-44f8-9896-a2cb01857cc5','${org}'),('04dca73a-b393-4d85-973a-d200274668a0','${org}');
+    create table contacts(id uuid, organization_id uuid, is_anonymized boolean default false, is_merged_into uuid, is_personal boolean default false);
+    create table crm_leads(contact_id uuid,description text,id uuid default gen_random_uuid(),organization_id uuid,source text,webhook_source_id uuid,
       pipeline_id uuid,external_id text unique,owner_user_id uuid,owner_agent_id uuid,owner_kind text,
       assigned_at timestamptz,tags text[], custom_fields jsonb default '{}');
     create table agent_inbox_items(id uuid default gen_random_uuid(),organization_id uuid,para_user_id uuid,
-      kind text,severity text,title text,body text,ref_kind text,ref_id uuid,status text default 'open');
+      kind text,severity text,title text,body text,ref_kind text,ref_id uuid,resolved_at timestamptz,status text default 'open');
     insert into organizations values ('${org}','active');
     insert into auth.users values ('${agent}','{}','a@example.org'),('${agent2}','{}','b@example.org');
     insert into user_organizations values ('${org}','${agent}',now(),null,'admin'),('${org}','${agent2}',now(),null,'agent');
@@ -27,6 +30,7 @@ export async function installRouting(db) {
     insert into attendant_sector_members values ('${sector}','${org}','${agent2}');`);
   await db.exec(readFileSync('ops/migrations/listing_routing.sql','utf8'));
   await db.exec(readFileSync('ops/migrations/lead_delivery_audit.sql','utf8'));
+  await db.exec(readFileSync('ops/migrations/seller_inbox.sql','utf8'));
   // Simulate Deskcomm's independent city trigger and its position before portfolio assignment.
   await db.exec(`
     create function public.city_test() returns trigger language plpgsql as $$
@@ -81,6 +85,7 @@ export async function testRouting({ call, query, rpc, p }) {
   assert.equal((await insert('acha', null, true)).owner_user_id, null);
   assert.equal((await query('select count(*)::int as n from agent_inbox_items')).n,2);
   assert.equal((await call('admin/leads')).filter(l => l.routing?.alert === 'open').length,2);
+  await testSellerAlert(query, id);
   const delayed = crypto.randomUUID();
   await query("insert into imoveis_web.contatos(id,brand,property_id,status,payload) values ($1,'acha',$2,'error','{}')",[delayed,id]);
   const multi = await call('admin/properties/' + id, { ...created, rules: {
@@ -115,6 +120,58 @@ export async function testRouting({ call, query, rpc, p }) {
     const alerts = await query(`select count(*)::int n from agent_inbox_items i join crm_leads l on i.ref_id=l.id
        where l.external_id=$1 and i.para_user_id=$2 and l.owner_user_id=i.para_user_id`,[external,agent2]);
     assert.equal(alerts.n,1,'one alert for the city assignee');
+    const row = await query(`select i.title,i.body,l.tags from agent_inbox_items i join crm_leads l on i.ref_id=l.id
+      where l.external_id=$1`,[external]);
+    assert.equal(row.title, 'Locação · ' + (property || 'Contato geral'));
+    assert.ok(row.tags.includes(row.title.toLowerCase()));
+    assert.ok(!row.body.includes('WhatsApp'));
   }
   console.log('Routing, privacy, ownership, duplicate alerts and stale updates passed.');
+}
+
+async function testSellerAlert(query, id) {
+  const contact = crypto.randomUUID();
+  await query('insert into contacts(id,organization_id) values($1,$2)',[contact,org]);
+  const request = async (brand, email, message) => {
+    const external = crypto.randomUUID();
+    const payload = { external_id:external, name:'Cliente fictício', phone:'+12025550197', email,
+      mensagem:message, tipo_interesse:'visita', imovel_titulo:'Casa Jardim', imovel_id:id,
+      privacidade_aceita:true, utm_campaign:'interno', pagina_url:'https://example.org/imovel/teste' };
+    await query("insert into imoveis_web.contatos(id,brand,property_id,status,payload) values ($1,$2,$3,'sending',$4)",[external,brand,id,payload]);
+    const args = [org,brand,brand==='acha'?'9d8ced60-c7df-44f8-9896-a2cb01857cc5':'04dca73a-b393-4d85-973a-d200274668a0',external,contact];
+    const sql = `insert into crm_leads(organization_id,source,webhook_source_id,pipeline_id,external_id,contact_id)
+      values ($1,'webhook',imoveis_web.canal($2),$3,$4,$5) on conflict do nothing returning *`;
+    const lead = await query(sql,args);
+    await query(sql,args);
+    const notice = () => query('select *,count(*) over()::int n from agent_inbox_items where ref_id=$1',[lead.id]);
+    const a = await notice();
+    assert.equal(a.n,1);
+    assert.equal(a.para_user_id,brand==='acha'?agent:agent2);
+    for (const field of ['Cliente fictício','+12025550197','Casa Jardim',id,'Visita',message.split('\n').at(-1)]) {
+      assert.ok(a.body.includes(field),'Missing seller alert field: '+field.slice(0,30));
+    }
+    assert.equal(a.body.includes('cliente@example.org'),!!email);
+    assert.ok(!a.body.includes('interno') && !a.body.includes('undefined'));
+    assert.equal(a.title,(brand==='acha'?'Compra':'Locação')+' · Casa Jardim');
+    assert.ok(lead.tags.includes(a.title.toLowerCase()));
+    assert.ok(!a.title.includes(payload.phone));
+    assert.match(lead.description,/Visita/);
+    return {lead,notice};
+  };
+  const sale = await request('acha','cliente@example.org','Primeira mensagem');
+  await query('update crm_leads set owner_user_id=$1 where id=$2',[agent2,sale.lead.id]);
+  assert.ok(!(await sale.notice()).body.includes('cliente@example.org'));
+  const rental = await request('construalv',undefined,'[Locação | Araraquara/SP]\nPosso visitar no sábado?');
+  assert.match((await rental.notice()).body,/Araraquara\/SP/);
+  await query('delete from crm_leads where id=$1',[rental.lead.id]);
+  assert.ok(!(await rental.notice())?.body.includes('Cliente fictício'));
+  const detached = await request('acha','cliente@example.org','Retirar vínculo');
+  await query('update crm_leads set contact_id=null where id=$1',[detached.lead.id]);
+  assert.equal((await detached.notice()).status,'resolved');
+  assert.ok(!(await detached.notice()).body.includes('cliente@example.org'));
+  const privacy = await request('acha',undefined,'x'.repeat(2000));
+  await query('update contacts set is_anonymized=true where id=$1',[contact]);
+  assert.ok(!(await privacy.notice()).body.includes('+12025550197'));
+  const fields = await query(`select count(*)::int as n from crm_pipelines where settings->'fields' @> '[{"key":"mensagem"}]'`);
+  assert.equal(fields.n,2);
 }

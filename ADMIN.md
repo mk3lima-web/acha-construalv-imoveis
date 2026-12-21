@@ -35,3 +35,11 @@ Em **Imóveis → Editar imóvel → Atendimento no Deskcomm**, selecione uma eq
 - Para contatos antigos, confira se houve atendimento, se o registro era teste e se a oportunidade permanece aberta. Verifique a marca, o imóvel, a carteira e o responsável atual. Somente depois confirme quem atenderá e atribua no cartão do Deskcomm. O cadastro de uma regra nova não redistribui o histórico.
 
 Setores com o prefixo `Locação · ` são exclusivos da Construalv. Se desmarcar o último corretor, escolha outra pessoa ou selecione explicitamente o modo padrão antes de salvar. Para os novos pedidos, o sistema registra a versão da regra na entrada e verifica quem ainda está ativo na hora de criar o negócio. Reenviar não muda a versão da regra.
+
+### O que o vendedor vê na Central
+
+Em **Central de avisos**, o título identifica Compra ou Locação e o imóvel. Sem imóvel selecionado, aparece Contato geral. O aviso individual identifica o pedido de visita ou de informações e mostra a cidade quando disponível. Com o contato vinculado e o consentimento confirmado, traz nome, WhatsApp, e-mail e mensagem conforme preenchidos. A lista do sino pode mostrar apenas uma prévia. Abra a Central para ler o texto completo.
+
+Em **Abrir negócio**, confira Contato e os campos do negócio. A descrição e a etiqueta facilitam identificar o anúncio no funil. A etiqueta é abreviada em 40 caracteres. O título completo e o código ficam nos detalhes. A referência indica o anúncio consultado na entrada. Confirme a disponibilidade atual antes de agendar.
+
+A mudança de responsável ou de contato, a exclusão do negócio e a anonimização retiram os dados pessoais do aviso anterior. Um pedido de visita continua dependendo de confirmação pela equipe.

@@ -53,3 +53,7 @@ A fonte, organização, funil e identificação da solicitação em envio precis
 ### Aviso por cidade e reenvios
 
 Depois de `listing_routing.sql`, aplique `ops/migrations/lead_delivery_audit.sql` uma vez em transação. Ela estende o histórico aos contatos gerais, inclui a versão da regra na entrada, protege o uso dos setores de locação e verifica o destino após a atribuição por cidade. A migração não cria vínculos nem reprocessa o histórico. Contatos anteriores sem versão mantêm o encaminhamento padrão no reenvio. Na instalação isolada, valide as duas migrações com `npm run test:site`. Uma reversão da interface pode manter essa migração, que é compatível com o painel anterior.
+
+### Central do vendedor
+
+Aplique `ops/migrations/seller_inbox.sql` depois de `lead_delivery_audit.sql`, uma vez em transação. O adaptador mantém os critérios de distribuição e preenche título, corpo do aviso individual, descrição e etiqueta nos novos pedidos. Os dois funis passam a exibir seis campos de negócio já recebidos do formulário. Campos já configurados são preservados. Os gatilhos de retirada de dados atuam apenas nos avisos vinculados à distribuição do site. Não recrie negócios excluídos ao atualizar a integração. Rode `npm run test:site` antes de publicar.
