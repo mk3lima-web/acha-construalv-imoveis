@@ -18,7 +18,7 @@ export async function installRouting(db) {
     create table crm_pipelines(id uuid,organization_id uuid,settings jsonb default '{"fields":[]}');
     insert into crm_pipelines(id,organization_id) values ('9d8ced60-c7df-44f8-9896-a2cb01857cc5','${org}'),('04dca73a-b393-4d85-973a-d200274668a0','${org}');
     create table contacts(id uuid, organization_id uuid, is_anonymized boolean default false, is_merged_into uuid, is_personal boolean default false);
-    create table crm_leads(contact_id uuid,description text,id uuid default gen_random_uuid(),organization_id uuid,source text,webhook_source_id uuid,
+    create table crm_leads(status text default 'open',contact_id uuid,description text,id uuid default gen_random_uuid(),organization_id uuid,source text,webhook_source_id uuid,
       pipeline_id uuid,external_id text unique,owner_user_id uuid,owner_agent_id uuid,owner_kind text,
       assigned_at timestamptz,tags text[], custom_fields jsonb default '{}');
     create table agent_inbox_items(id uuid default gen_random_uuid(),organization_id uuid,para_user_id uuid,
@@ -31,11 +31,13 @@ export async function installRouting(db) {
   await db.exec(readFileSync('ops/migrations/listing_routing.sql','utf8'));
   await db.exec(readFileSync('ops/migrations/lead_delivery_audit.sql','utf8'));
   await db.exec(readFileSync('ops/migrations/seller_inbox.sql','utf8'));
+  await db.exec(readFileSync('ops/migrations/lead_interest.sql','utf8'));
   // Simulate Deskcomm's independent city trigger and its position before portfolio assignment.
   await db.exec(`
     create function public.city_test() returns trigger language plpgsql as $$
     begin
       if new.custom_fields->>'mensagem' = '[Locação | Araraquara/SP]' then
+        new.tags := coalesce(new.tags,'{}') || array['Aluguel','Locação · Araraquara/SP'];
         new.custom_fields := new.custom_fields || '{"setor_atendimento":"Locação · Araraquara/SP"}';
         if new.owner_user_id is null and new.owner_agent_id is null then
           new.owner_user_id := '${agent2}';
@@ -53,6 +55,13 @@ export async function installRouting(db) {
 }
 
 export async function testRouting({ call, query, rpc, p }) {
+  for (const [pipeline,expected] of [
+    ['9d8ced60-c7df-44f8-9896-a2cb01857cc5',['compra','venda','agendamento']],
+    ['04dca73a-b393-4d85-973a-d200274668a0',['locação','agendamento']],
+  ]) {
+    const config = await query("select settings from crm_pipelines where id=$1",[pipeline]);
+    assert.deepEqual(config.settings.canonical_tags,expected);
+  }
   const id = 'teste-rotas';
   const path = 'admin/routing&id=' + id;
   await assert.rejects(rpc('routing', { id }), /denied/);
@@ -123,19 +132,28 @@ export async function testRouting({ call, query, rpc, p }) {
     const row = await query(`select i.title,i.body,l.tags from agent_inbox_items i join crm_leads l on i.ref_id=l.id
       where l.external_id=$1`,[external]);
     assert.equal(row.title, 'Locação · ' + (property || 'Contato geral'));
-    assert.ok(row.tags.includes(row.title.toLowerCase()));
+    assert.deepEqual(row.tags,['locação']);
     assert.ok(!row.body.includes('WhatsApp'));
   }
+  const sale = crypto.randomUUID();
+  await query(`insert into imoveis_web.contatos(id,brand,status,payload)
+    values ($1,'acha','sending','{"tipo_interesse":"venda"}')`,[sale]);
+  const seller = await query(`insert into crm_leads(organization_id,source,webhook_source_id,pipeline_id,external_id,tags)
+    values ($1,'webhook',imoveis_web.canal('acha'),'9d8ced60-c7df-44f8-9896-a2cb01857cc5',$2,
+    array['vip','venda','venda']) returning *`,[org,sale]);
+  assert.deepEqual(seller.tags,['venda','vip']);
+  assert.equal(seller.custom_fields.tipo_interesse,'Venda');
+  assert.match(seller.description,/Venda · Contato geral/);
   console.log('Routing, privacy, ownership, duplicate alerts and stale updates passed.');
 }
 
 async function testSellerAlert(query, id) {
   const contact = crypto.randomUUID();
   await query('insert into contacts(id,organization_id) values($1,$2)',[contact,org]);
-  const request = async (brand, email, message) => {
+  const request = async (brand, email, message, interest = 'visita') => {
     const external = crypto.randomUUID();
     const payload = { external_id:external, name:'Cliente fictício', phone:'+12025550197', email,
-      mensagem:message, tipo_interesse:'visita', imovel_titulo:'Casa Jardim', imovel_id:id,
+      mensagem:message, tipo_interesse:interest, imovel_titulo:'Casa Jardim', imovel_id:id,
       privacidade_aceita:true, utm_campaign:'interno', pagina_url:'https://example.org/imovel/teste' };
     await query("insert into imoveis_web.contatos(id,brand,property_id,status,payload) values ($1,$2,$3,'sending',$4)",[external,brand,id,payload]);
     const args = [org,brand,brand==='acha'?'9d8ced60-c7df-44f8-9896-a2cb01857cc5':'04dca73a-b393-4d85-973a-d200274668a0',external,contact];
@@ -147,17 +165,22 @@ async function testSellerAlert(query, id) {
     const a = await notice();
     assert.equal(a.n,1);
     assert.equal(a.para_user_id,brand==='acha'?agent:agent2);
-    for (const field of ['Cliente fictício','+12025550197','Casa Jardim',id,'Visita',message.split('\n').at(-1)]) {
+    const label = interest==='visita'?'Agendamento':brand==='acha'?'Compra':'Locação';
+    for (const field of ['Cliente fictício','+12025550197','Casa Jardim',id,interest==='visita'?'Agendamento de visita':label,message.split('\n').at(-1)]) {
       assert.ok(a.body.includes(field),'Missing seller alert field: '+field.slice(0,30));
     }
     assert.equal(a.body.includes('cliente@example.org'),!!email);
     assert.ok(!a.body.includes('interno') && !a.body.includes('undefined'));
-    assert.equal(a.title,(brand==='acha'?'Compra':'Locação')+' · Casa Jardim');
-    assert.ok(lead.tags.includes(a.title.toLowerCase()));
+    assert.equal(a.title,label+' · Casa Jardim');
+    assert.deepEqual(lead.tags,[label.toLowerCase()]);
+    assert.equal(lead.custom_fields.tipo_interesse,label);
     assert.ok(!a.title.includes(payload.phone));
-    assert.match(lead.description,/Visita/);
+    assert.ok(lead.description.includes('Casa Jardim'));
+    assert.ok(lead.description.includes(brand==='acha'?'Compra':'Locação'));
     return {lead,notice};
   };
+  await request('acha',undefined,'Quero informações','informacoes');
+  await request('construalv','cliente@example.org','[Locação | Araraquara/SP]\nTem garagem?','informacoes');
   const sale = await request('acha','cliente@example.org','Primeira mensagem');
   await query('update crm_leads set owner_user_id=$1 where id=$2',[agent2,sale.lead.id]);
   assert.ok(!(await sale.notice()).body.includes('cliente@example.org'));

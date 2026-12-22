@@ -1352,3 +1352,20 @@ test('Listing routing keeps purchase and rental selections separate and disables
     container.remove();
   }
 });
+
+test('The form offers selling only on general Acha inquiries and labels the contact by intent', async () => {
+  const { ContactForm } = await import('./components/Contact');
+  const { leadInterest } = await import('./panelData');
+  const el = win.document.createElement('div');
+  const root = createRoot(el);
+  try {
+    for (const brand of ['acha', 'construalv'] as const) {
+      for (const property of [null, initialProperties[0]]) {
+        await act(async () => root.render(<ContactForm key={brand + property?.id} brand={brand} property={property} onClose={() => {}} />));
+        const choices = Array.from(el.querySelectorAll<HTMLOptionElement>('[name=interest] option'), o => leadInterest(brand, o.value));
+        assert.deepEqual(choices, brand === 'construalv' ? ['Locação','Agendamento'] :
+          property ? ['Compra','Agendamento'] : ['Compra','Venda','Agendamento']);
+      }
+    }
+  } finally { await act(async () => root.unmount()); }
+});

@@ -35,7 +35,7 @@ import { validMedia } from './listing';
 import { api, amountToCents, money } from './api';
 import type { Brand, BrandSettings, Lead, Property, Session } from './types';
 import type { PageViews } from './library';
-import { blankProperty, brands, brandNames, deletedProperty, isDeleted, statusLabel } from './panelData';
+import { blankProperty, brands, brandNames, deletedProperty, isDeleted, leadInterest, statusLabel } from './panelData';
 import { Modal } from './components/Modal';
 import { AdminLogin, isRecoveryPage } from './components/AdminLogin';
 import { ListingRouting, type Rules } from './panel/ListingRouting';
@@ -203,7 +203,7 @@ export default function Admin() {
     .filter(
       ({ l, data }) =>
         (!site || site === l.brand) &&
-        (!filter || (filter === 'visita' ? data.tipo_interesse === 'visita' : filter === l.status)) &&
+        (!filter || filter === l.status || filter === leadInterest(l.brand, data.tipo_interesse)) &&
         normalized([data.name, data.phone, data.imovel_titulo, data.mensagem].join(' ')).includes(
           normalized(search),
         ),
@@ -245,12 +245,15 @@ export default function Admin() {
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
       >
-        <option value="">Todos os status</option>
+        <option value="">{tab === 'leads' ? 'Todos os interesses e status' : 'Todos os status'}</option>
         {Object.entries(
           tab === 'properties'
             ? statusLabel
             : {
-                visita: 'Pedidos de visita',
+                Compra: 'Compra',
+                Venda: 'Venda',
+                Locação: 'Locação',
+                Agendamento: 'Agendamento de visita',
                 sent: 'Enviados',
                 pending: 'Aguardando',
                 sending: 'Enviando',
@@ -490,13 +493,8 @@ export default function Admin() {
                         </span>
                       </div>
                       <strong>
-                        {data.tipo_interesse === 'visita' ? (
-                          <>
-                            <CalendarDays size={16} /> Pedido de visita
-                          </>
-                        ) : (
-                          'Informações'
-                        )}{' '}
+                        {data.tipo_interesse === 'visita' && <CalendarDays size={16} aria-hidden />}{' '}
+                        {leadInterest(l.brand, data.tipo_interesse)}{' '}
                         · {data.imovel_titulo || 'Contato geral'}
                       </strong>
                       {l.routing && <p className="mt-2 mb-0">

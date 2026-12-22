@@ -273,3 +273,21 @@ test('SQLite and Vercel agree on Deskcomm routing, UTM, public prices and messag
     }
   } finally { f.sqlite.close(); }
 });
+
+test('Only the general Acha form accepts an owner offering a property for sale', async () => {
+  const f = fixture();
+  const lead = { name:'Teste', phone:'+12025550179', email:'teste@example.org',
+    privacyConsent:true, message:'Quero vender uma casa', externalId:'owner-sale-example', interest:'venda', brand:'acha' };
+  try {
+    for (const patch of [{brand:'construalv'}, {propertyId:'casa-araraquara'}, {interest:'outra'}]) {
+      assert.equal((await f.call('/api/leads','POST',{...lead,...patch})).status,400);
+    }
+    assert.equal((await f.call('/api/leads','POST',lead)).status,201);
+    const data = JSON.parse(f.sqlite.prepare('SELECT payload FROM leads').get()!.payload as string);
+    assert.equal(data.tipo_interesse,'venda');
+    assert.equal(data.imovel_id, undefined);
+    assert.equal(data.mensagem,lead.message);
+    assert.equal(data.phone,lead.phone);
+    assert.equal(data.email,lead.email);
+  } finally { f.sqlite.close(); }
+});

@@ -16,6 +16,10 @@ export function readLead(v: Record<string, unknown>) {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new InputError('Confira seu e-mail.');
   if (v.privacyConsent !== true) throw new InputError('Confirme o uso dos dados para o atendimento.');
   const propertyId = v.propertyId ? cleanText(v.propertyId, 80, true) : undefined;
+  const interest = v.interest ?? 'informacoes';
+  if (interest !== 'informacoes' && interest !== 'visita' &&
+      !(interest === 'venda' && brand === 'acha' && !propertyId))
+    throw new InputError('Selecione um interesse disponível neste formulário.');
   const utm: Record<string, string> = {};
   if (v.utm && typeof v.utm === 'object') {
     for (const [key, value] of Object.entries(v.utm)) {
@@ -23,7 +27,7 @@ export function readLead(v: Record<string, unknown>) {
         utm[key] = value.slice(0, 250);
     }
   }
-  return { brand, id, name, phone, email, message, propertyId, city: v.city, interest: v.interest, utm };
+  return { brand, id, name, phone, email, message, propertyId, city: v.city, interest, utm };
 }
 
 export function deskcommPayload(lead: ReturnType<typeof readLead>, catalog: Property[], origin: string) {
@@ -39,7 +43,7 @@ export function deskcommPayload(lead: ReturnType<typeof readLead>, catalog: Prop
     external_id: id, name, phone, ...(email ? { email } : {}),
     site_origem: rental ? 'construalv' : 'acha-seu-imovel',
     pagina_url: origin + contactPath(brand, property?.id),
-    tipo_interesse: lead.interest === 'visita' ? 'visita' : 'informacoes',
+    tipo_interesse: lead.interest,
     mensagem: message, privacidade_aceita: true,
     ...(property ? {
       imovel_id: property.id,

@@ -45,3 +45,9 @@ export function deletedProperty(id: string, version: number): Property {
   };
 }
 export const isDeleted = (p: Property) => p.status === 'archived' && p.description === '[deleted-listing:v1]';
+
+export function leadInterest(brand: Brand, code: string) {
+  if (code === 'visita') return 'Agendamento';
+  if (brand === 'construalv') return 'Locação';
+  return code === 'venda' ? 'Venda' : 'Compra';
+}

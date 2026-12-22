@@ -38,8 +38,19 @@ Setores com o prefixo `Locação · ` são exclusivos da Construalv. Se desmarca
 
 ### O que o vendedor vê na Central
 
-Em **Central de avisos**, o título identifica Compra ou Locação e o imóvel. Sem imóvel selecionado, aparece Contato geral. O aviso individual identifica o pedido de visita ou de informações e mostra a cidade quando disponível. Com o contato vinculado e o consentimento confirmado, traz nome, WhatsApp, e-mail e mensagem conforme preenchidos. A lista do sino pode mostrar apenas uma prévia. Abra a Central para ler o texto completo.
+Cada pedido do site recebe uma etiqueta de interesse. Cadastrar, editar ou excluir um imóvel não cria nem remove etiquetas no CRM. Em **Contatos e visitas**, filtre pela mesma classificação.
 
-Em **Abrir negócio**, confira Contato e os campos do negócio. A descrição e a etiqueta facilitam identificar o anúncio no funil. A etiqueta é abreviada em 40 caracteres. O título completo e o código ficam nos detalhes. A referência indica o anúncio consultado na entrada. Confirme a disponibilidade atual antes de agendar.
+| Escolha do cliente | Interesse no painel e no CRM |
+| --- | --- |
+| Consultar condições de compra no Acha | Compra |
+| Quero vender meu imóvel no formulário geral do Acha | Venda |
+| Consultar aluguel e encargos na Construalv | Locação |
+| Solicitar uma visita em qualquer site | Agendamento |
 
-A mudança de responsável ou de contato, a exclusão do negócio e a anonimização retiram os dados pessoais do aviso anterior. Um pedido de visita continua dependendo de confirmação pela equipe.
+Na **Central de avisos**, o título identifica o interesse e o imóvel ou mostra “Contato geral”. Nos pedidos de visita, o texto também informa se o cliente está consultando compra ou locação. A equipe ainda precisa combinar o horário.
+
+O aviso individual mostra cidade e referência quando disponíveis. Com o contato vinculado e o consentimento confirmado, traz nome, WhatsApp, e-mail e mensagem conforme preenchidos. O sino pode mostrar apenas uma prévia. Abra a Central para ler o pedido completo.
+
+Em **Abrir negócio**, confira o contato e os campos de interesse, mensagem, imóvel, código, página e site de origem. Confirme a disponibilidade antes de combinar a visita. Se o pedido chegou sem um responsável selecionado pela distribuição, confira o funil e atribua o atendimento. Pedidos gerais do Acha não herdam a regra de nenhum anúncio.
+
+A mudança de responsável ou de contato, a exclusão do negócio e a anonimização retiram os dados pessoais do aviso anterior.

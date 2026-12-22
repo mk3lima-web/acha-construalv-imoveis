@@ -40,7 +40,7 @@ Os favoritos e os limites de orçamento são independentes. A função `api/list
 1. Cadastre a cidade e a UF do imóvel. Os formulários da página de detalhes usam a cidade do imóvel consultada pelo servidor. Consultas gerais permitem escolher uma das cidades publicadas.
 2. No Deskcomm, mantenha um setor chamado `Locação · Cidade/UF` para cada praça atendida. Vincule ao setor os usuários ativos que atendem aquela cidade. Use o mesmo nome da cidade cadastrado no imóvel.
 3. Na entrada pelo webhook da Construalv, a regra `construalv_locacao_por_cidade` identifica o setor pela primeira linha da mensagem. O gateway monta essa linha antes da assinatura no serviço de catálogo. O identificador do envio é preservado em novas tentativas.
-4. A regra escolhe um integrante ativo do setor para cada novo contato sem responsável, preservando atribuições explícitas. Quando faltam cidade, setor ou atendente, confira a etiqueta `Triagem de locação` no funil Construalv. A inclusão de usuários vale para os próximos contatos. Os anteriores precisam de revisão manual.
+4. A regra escolhe um integrante ativo do setor para cada novo contato sem responsável, preservando atribuições explícitas. Quando faltam cidade, setor ou atendente, verifique o motivo de triagem em **Contatos e visitas** e o responsável no funil Construalv. A inclusão de usuários vale para os próximos contatos. Os anteriores precisam de revisão manual.
 
 A regra do banco está na migração do projeto Deskcomm e é limitada à organização, à fonte e ao funil da Construalv. Alterar o nome do setor ou recriar a fonte exige rever o vínculo. O deploy do site não executa migrações no CRM.
 
@@ -57,3 +57,9 @@ Depois de `listing_routing.sql`, aplique `ops/migrations/lead_delivery_audit.sql
 ### Central do vendedor
 
 Aplique `ops/migrations/seller_inbox.sql` depois de `lead_delivery_audit.sql`, uma vez em transação. O adaptador mantém os critérios de distribuição e preenche título, corpo do aviso individual, descrição e etiqueta nos novos pedidos. Os dois funis passam a exibir seis campos de negócio já recebidos do formulário. Campos já configurados são preservados. Os gatilhos de retirada de dados atuam apenas nos avisos vinculados à distribuição do site. Não recrie negócios excluídos ao atualizar a integração. Rode `npm run test:site` antes de publicar.
+
+### Interesse do cliente
+
+Aplique `ops/migrations/lead_interest.sql` uma vez em transação após `seller_inbox.sql` e antes de publicar o formulário com a opção de venda. Essa migração substitui a etiqueta por imóvel por uma única etiqueta de interesse por pedido, mantendo os dados do anúncio na descrição. O cadastro de imóveis independe da configuração das etiquetas. A triagem segue registrada na distribuição do pedido. O filtro do painel lê o tipo de interesse original.
+
+A atualização dos negócios abertos do site preserva etiquetas manuais alheias à classificação, os responsáveis e a situação dos pedidos. Apenas o título dos avisos abertos correspondentes pode mudar. Os detalhes pessoais retirados continuam ocultos. Valide compra, locação, venda, visita, tentativas duplicadas e retirada de acesso com `npm run test:site`.
